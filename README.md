@@ -1,41 +1,150 @@
-# AI Pet · Phase 1
+# AI Pet for Codex & Antigravity · Linux (GNOME Shell 50)
 
-A GNOME Shell 50 Wayland extension and a Python 3.14 quota collector. The collector uses the standard library. The widget provides a top-bar meter and two independently roaming pets.
+**English** | [简体中文](./README.zh-CN.md)
 
-## Setup
+> **Branches / Platforms**
+> - **Linux (GNOME Shell 50 Wayland)** — current branch (`main`)
+> - **Windows (Electron, 3 editions: GPT / Gemini / Dual-Pet)** — switch to the [`windows` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
 
-Sign in to `codex` with ChatGPT. For Gemini quotas, install and sign in to Antigravity CLI 1.5.22 or later. The widget displays unavailable quotas until the corresponding CLI is ready. [Codex app-server](https://learn.chatgpt.com/docs/app-server) · [Antigravity usage](https://antigravity.google/docs/cli/commands/usage/)
+A GNOME Shell 50 Wayland extension and a Python 3.14 quota collector (standard library only, zero third-party packages). It provides a top-bar quota meter and two independently roaming desktop pets for **Codex (GPT)** and **Antigravity (Gemini)**.
 
-Run these commands from this workspace.
+---
+
+## 1. Environment Requirements
+
+Before installing, make sure your Linux desktop meets the following requirements:
+
+- **Desktop Environment**: GNOME Shell 50 on Wayland (`gnome-shell --version`)
+- **Python**: Python **3.14 or later** (`python3 --version`) — uses only the Python standard library, no `pip` dependencies required
+- **Service Manager**: `systemd --user` enabled (`systemctl --user status`)
+- **CLI Tools**: At least one of **Codex CLI** (`codex`) or **Antigravity CLI** (`agy` v1.5.22+). You may install only the one you use; the widget shows unavailable quotas for any CLI that is not yet installed or signed in.
+
+---
+
+## 2. Install & Sign In to the CLIs
+
+### 2.1 Codex CLI (`codex`) — for GPT / Codex Quotas
+
+Choose one of the installation methods below:
+
+- **Via npm** (requires Node.js / npm):
+  ```bash
+  npm install -g @openai/codex
+  ```
+- **Via standalone shell installer**:
+  ```bash
+  curl -fsSL https://chatgpt.com/codex/install.sh | sh
+  ```
+- **Via Homebrew**:
+  ```bash
+  brew install --cask codex
+  ```
+
+Verify the installation and sign in with your ChatGPT account:
 
 ```bash
+codex --version
+codex login           # Opens your browser to sign in with ChatGPT
+# Headless / remote alternative: codex login --device-auth
+codex login status    # Confirm you are signed in
+```
+
+Reference: [Codex app-server docs](https://learn.chatgpt.com/docs/app-server)
+
+### 2.2 Antigravity CLI (`agy` >= 1.5.22) — for Gemini Quotas
+
+Install the Antigravity CLI via the official installer:
+
+```bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+By default `agy` is typically installed into `~/.local/bin/agy`. Make sure `~/.local/bin` is in your `PATH`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Sign in and verify quota output:
+
+```bash
+agy --version
+agy                   # First run guides you through browser OAuth login (type /exit when done)
+agy usage --json      # Verify JSON quota output works
+```
+
+If `agy` is installed outside your default `PATH`, export `AGY_BIN=/absolute/path/to/agy` before running `./scripts/install.sh`.
+
+Reference: [Antigravity usage docs](https://antigravity.google/docs/cli/commands/usage/) · [Antigravity CLI reference](https://antigravity.google/docs/cli/reference)
+
+---
+
+## 3. Install & Enable AI Pet
+
+Clone the repository and run the setup commands from the workspace root:
+
+```bash
+git clone https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
+cd ai-pet-for-codex-and-antigravity
+
+# 1. Test a single quota collection pass
 python3 -B -m collector --once
+
+# 2. Install the GNOME extension symlink and systemd user units
+#    (Optional: export AGY_BIN=/absolute/path/to/agy before running)
 ./scripts/install.sh
+
+# 3. Enable and start the background quota collector and reset-announcement timer
 systemctl --user enable --now ai-pet-collector.service
 systemctl --user enable --now ai-pet-resets.timer
+
+# 4. Enable the GNOME Shell extension
 gnome-extensions enable ai-pet@local
 ```
 
-If GNOME Shell has not discovered the new symlink yet, log out and back in, then run the enable command again. The installer reloads the systemd user manager and leaves the GNOME session running. Rerun it after moving the workspace or changing the CLI search path. Export `AGY_BIN=/absolute/path/to/agy` before installation if needed. The installer records the terminal's `PATH` and optional `AGY_BIN` for the service and Refresh Now.
+> **Notes**
+> - If GNOME Shell has not discovered the new symlink yet, log out and log back in, then run `gnome-extensions enable ai-pet@local` again.
+> - `./scripts/install.sh` reloads `systemd --user` and leaves your GNOME session running. It also records your current terminal `PATH` and optional `AGY_BIN` for the background service and **Refresh Now**.
+> - Re-run `./scripts/install.sh` if you move the repository directory or change where `codex` / `agy` are installed.
 
-## Collector and widget
+---
 
-The separate five-minute timer writes public announcements to
-`~/.cache/ai-pet/resets.json`. Run `systemctl --user start ai-pet-resets.service`
-to check now. The first successful check per product sets a silent baseline.
-These are public reports, not confirmation of an individual account balance.
-If you see your own quota reset while a report is pending, use the confirmation
-button under that product in the panel menu. The extension stores your choice in
-`~/.cache/ai-pet/manual-resets.json` and celebrates for 24 hours from the click.
-It does not change your quota or redeem a reset card.
-Sources: [Codex Reset Radar](https://codexreset.today/api/), [NextReset](https://nextreset.org/),
-[GeminiReset.app](https://geminireset.app/) (adapted summaries, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
-and [OpenTheRank](https://opentherank.com/antigravity-reset/).
+## 4. Collector, Widget & Interactions
 
-The default poll interval is 60 seconds. Use `--interval SECONDS` to change it or `--providers codex` to poll only Codex. The JSON always contains both providers. Both `--output PATH` and `AI_PET_STATE_FILE` can redirect collector output for standalone runs. The widget and Refresh Now use `~/.cache/ai-pet/quota.json`.
+### Quota Collector & Public Reset Announcements
 
-Schema version 1 uses ISO 8601 UTC for `updatedAt` and Unix seconds for `resetsAt`. Missing reset times, durations, and percentages are `null`. The panel shows the lowest reported remaining percentage for Codex and for the Gemini model groups. Open the panel menu for every reported window and its reset countdown.
+- **Quota polling**: Default interval is 60 seconds. Use `--interval SECONDS` to change it or `--providers codex` to poll only Codex (the JSON output always contains both provider entries). `--output PATH` or `AI_PET_STATE_FILE` redirects collector output for standalone runs. The widget and **Refresh Now** read `~/.cache/ai-pet/quota.json`.
+- **Schema v1**: Uses ISO 8601 UTC for `updatedAt` and Unix seconds for `resetsAt`. Missing reset times, durations, and percentages are `null`. The top bar shows the lowest reported remaining percentage for Codex and for the Gemini model groups; open the panel menu to inspect every reported window and its countdown.
+- **Public reset announcements**: A separate 5-minute timer writes public reports to `~/.cache/ai-pet/resets.json` (run `systemctl --user start ai-pet-resets.service` to check immediately). The first successful check per product establishes a silent baseline. These are public community reports, not confirmation of an individual account balance.
+- **Manual reset confirmation**: If you observe your own quota reset while a report is pending, click the confirmation button under that product in the panel menu. Your choice is saved in `~/.cache/ai-pet/manual-resets.json` and triggers a 24-hour celebration (it does not modify your quota or redeem a reset card).
+- **Announcement sources**: [Codex Reset Radar](https://codexreset.today/api/), [NextReset](https://nextreset.org/), [GeminiReset.app](https://geminireset.app/) (adapted summaries, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and [OpenTheRank](https://opentherank.com/antigravity-reset/).
 
-Hover over either pet for its quota, right-click to pin the card, left-click to pat, or middle-click to play a skit. Drag either pet to move both to a new home. The extension saves their home and preferences in `~/.config/ai-pet/ui-state.json`. Walking does not change their saved home.
+### Desktop Pet Controls
 
-With **Wander Mode** enabled, the pets roam independently across the bottom of the work area or stay within 320 pixels of home higher up. Hovering or pinning holds only the selected pet. Each pet slows below 25% and sleeps at 0% in either the five-hour or weekly window. The awake pet can walk back to visit. **Auto Skit** enables automatic encounters. **Play Skit** requests one on demand. **Quiet Skit** suppresses skit dialogue and automatic reset and card reminders. Head pats and explicit reset confirmations can still show bubbles.
+- **Hover**: View the pet's real-time quota card
+- **Right-click**: Pin / unpin the quota card
+- **Left-click**: Pat the pet
+- **Middle-click**: Play a skit on demand
+- **Drag**: Move both pets to a new home position (saved in `~/.config/ai-pet/ui-state.json`; autonomous walking does not overwrite their saved home)
+- **Wander Mode**: Pets roam independently across the bottom of the work area, or stay within 320 px of home when placed higher up. Hovering or pinning pauses only the selected pet. Each pet slows down below 25% remaining quota and sleeps at 0% in either the 5-hour or weekly window; the awake pet can walk over to visit.
+- **Auto Skit / Play Skit / Quiet Skit**: **Auto Skit** enables automatic encounters, **Play Skit** triggers one immediately, and **Quiet Skit** suppresses skit dialogue as well as automatic reset and card reminders (head pats and explicit reset confirmations still display bubbles).
+
+---
+
+## 5. Data & Config Paths
+
+| Path | Description |
+| --- | --- |
+| `~/.cache/ai-pet/quota.json` | Latest collected quota snapshot (Schema v1) |
+| `~/.cache/ai-pet/resets.json` | Cached public reset announcements (5-minute timer) |
+| `~/.cache/ai-pet/manual-resets.json` | Manual reset confirmation timestamps |
+| `~/.config/ai-pet/ui-state.json` | Saved pet home coordinates and UI preferences |
+| `~/.config/ai-pet/collector.json` | Saved workspace, Python path, `PATH`, and `AGY_BIN` for Refresh Now |
+
+---
+
+## 6. Troubleshooting
+
+- **`AI Pet needs Python 3.14 or later`**: Upgrade Python 3 to 3.14+ and confirm with `python3 --version`.
+- **Widget shows `codex CLI is not in PATH` or `agy CLI is not in PATH`**: Verify `which codex` / `which agy` in your terminal, ensure their directories are in `PATH` (or set `AGY_BIN`), and re-run `./scripts/install.sh` followed by `systemctl --user restart ai-pet-collector.service`.
+- **Extension not found after install**: Log out of GNOME and log back in so GNOME Shell rescans `~/.local/share/gnome-shell/extensions/`, then run `gnome-extensions enable ai-pet@local`.

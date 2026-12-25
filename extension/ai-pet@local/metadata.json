@@ -1,0 +1,7 @@
+{
+  "uuid": "ai-pet@local",
+  "name": "AI Pet",
+  "description": "A desktop pet and top-bar quota meter for Codex and Antigravity",
+  "shell-version": ["50"],
+  "version": 1
+}

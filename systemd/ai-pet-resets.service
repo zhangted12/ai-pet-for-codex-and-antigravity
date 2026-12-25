@@ -1,0 +1,8 @@
+[Unit]
+Description=AI Pet public reset announcements
+
+[Service]
+Type=oneshot
+WorkingDirectory=@WORKSPACE@
+ExecStart=@PYTHON@ -B -m collector.resets
+TimeoutStartSec=75

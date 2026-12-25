@@ -1,0 +1,66 @@
+.ai-pet-panel-label {
+    font-feature-settings: "tnum";
+}
+
+.ai-pet-quota-card {
+    background-color: rgba(31, 33, 40, 0.96);
+    color: #f6f5f4;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+    padding: 12px 14px;
+}
+
+.ai-pet-speech-bubble {
+    background-color: rgba(31, 33, 40, 0.89);
+    color: #f6f5f4;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 13px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.26);
+    padding: 7px 11px;
+    font-size: 0.95em;
+}
+
+.ai-pet-speech-codex {
+    border-color: rgba(195, 185, 245, 0.52);
+}
+
+.ai-pet-speech-antigravity {
+    border-color: rgba(247, 160, 206, 0.52);
+}
+
+.ai-pet-menu-details {
+    width: 290px;
+}
+
+.ai-pet-quota-details {
+    spacing: 4px;
+}
+
+.ai-pet-quota-heading {
+    font-weight: bold;
+    padding-top: 4px;
+}
+
+.ai-pet-quota-window {
+    font-size: 0.95em;
+}
+
+.ai-pet-quota-muted {
+    font-size: 0.85em;
+    margin-bottom: 3px;
+}
+
+.ai-pet-quota-track,
+.ai-pet-quota-fill {
+    height: 4px;
+    border-radius: 99px;
+}
+
+.ai-pet-quota-track {
+    background-color: rgba(128, 128, 128, 0.38);
+}
+
+.ai-pet-quota-fill {
+    background-color: #62a0ea;
+}

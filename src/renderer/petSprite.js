@@ -143,6 +143,51 @@ export const ACCESSORY_IDS = Object.freeze([
 
 const ACCESSORY_SVG_CACHE = new Map();
 
+/**
+ * Per-accessory and per-pet precision fit transforms (CSS transform applied to the 128x128 accessory layer).
+ * Calibrated against the actual head bounding boxes of assets/codex (center ~61.8, crown ~18, eyes ~46)
+ * and assets/antigravity (center ~60.3, crown ~19, eyes ~47).
+ */
+const ACCESSORY_FIT_DEFAULT = Object.freeze({
+    crown: 'translate(-2.5%, -10%) scale(0.56) rotate(-7deg)',
+    headset: 'translate(-2.5%, -5%) scale(0.66)',
+    shades: 'translate(-2.5%, -3%) scale(0.64)',
+    'grad-cap': 'translate(-2%, -11%) scale(0.58) rotate(-6deg)',
+    ribbon: 'translate(10%, -2%) scale(0.56) rotate(14deg)',
+    wizard: 'translate(-2%, -15%) scale(0.64) rotate(-5deg)',
+    sakura: 'translate(-9%, -2%) scale(0.68)',
+    halo: 'translate(-2.5%, -14%) scale(0.66)',
+});
+
+const ACCESSORY_FIT_BY_PET = Object.freeze({
+    codex: Object.freeze({
+        crown: 'translate(-2%, -11%) scale(0.54) rotate(-6deg)',
+        headset: 'translate(-2%, -5%) scale(0.65)',
+        shades: 'translate(-2%, -4%) scale(0.63)',
+        'grad-cap': 'translate(-2%, -12%) scale(0.56) rotate(-5deg)',
+        ribbon: 'translate(9%, -2%) scale(0.54) rotate(12deg)',
+        wizard: 'translate(-2%, -16%) scale(0.62) rotate(-5deg)',
+        sakura: 'translate(-8%, -3%) scale(0.66)',
+        halo: 'translate(-2%, -15%) scale(0.64)',
+    }),
+    antigravity: Object.freeze({
+        crown: 'translate(-3%, -10%) scale(0.54) rotate(-6deg)',
+        headset: 'translate(-3%, -4%) scale(0.64)',
+        shades: 'translate(-3%, -3%) scale(0.62)',
+        'grad-cap': 'translate(-3%, -11%) scale(0.56) rotate(-6deg)',
+        ribbon: 'translate(10%, -1%) scale(0.54) rotate(14deg)',
+        wizard: 'translate(-3%, -15%) scale(0.62) rotate(-5deg)',
+        sakura: 'translate(-9%, -2%) scale(0.66)',
+        halo: 'translate(-3%, -14%) scale(0.64)',
+    }),
+});
+
+function getAccessoryFitTransform(petId, accessoryId) {
+    return ACCESSORY_FIT_BY_PET[petId]?.[accessoryId]
+        ?? ACCESSORY_FIT_DEFAULT[accessoryId]
+        ?? '';
+}
+
 function buildAccessoryInnerSvg(id) {
     switch (id) {
     case 'crown':
@@ -178,14 +223,14 @@ function buildAccessoryInnerSvg(id) {
                 </linearGradient>
             </defs>
             <g>
-                <path d="M 31 54 C 31 15, 97 15, 97 54" fill="none" stroke="#1e2436" stroke-width="9" stroke-linecap="round"/>
-                <path d="M 32 52 C 32 18, 96 18, 96 52" fill="none" stroke="url(#acc-hs-neon)" stroke-width="3.2" stroke-linecap="round"/>
-                <rect x="21" y="44" width="14" height="23" rx="6" fill="#23293d" stroke="#0f172a" stroke-width="2.2"/>
-                <rect x="24" y="48" width="5.5" height="15" rx="2.7" fill="#38f2ff" opacity="0.92"/>
-                <rect x="93" y="44" width="14" height="23" rx="6" fill="#23293d" stroke="#0f172a" stroke-width="2.2"/>
-                <rect x="98.5" y="48" width="5.5" height="15" rx="2.7" fill="#c084fc" opacity="0.92"/>
-                <path d="M 27 65 Q 32 76 47 75" fill="none" stroke="#1e2436" stroke-width="3.2" stroke-linecap="round"/>
-                <circle cx="48" cy="75" r="3" fill="#38f2ff" stroke="#0f172a" stroke-width="1.4"/>
+                <path d="M 33 50 C 33 17, 95 17, 95 50" fill="none" stroke="#1e2436" stroke-width="7.5" stroke-linecap="round"/>
+                <path d="M 34 49 C 34 20, 94 20, 94 49" fill="none" stroke="url(#acc-hs-neon)" stroke-width="2.8" stroke-linecap="round"/>
+                <rect x="24" y="42" width="12" height="20" rx="5.5" fill="#23293d" stroke="#0f172a" stroke-width="2"/>
+                <rect x="27" y="46" width="4.5" height="12" rx="2.2" fill="#38f2ff" opacity="0.95"/>
+                <rect x="92" y="42" width="12" height="20" rx="5.5" fill="#23293d" stroke="#0f172a" stroke-width="2"/>
+                <rect x="96.5" y="46" width="4.5" height="12" rx="2.2" fill="#c084fc" opacity="0.95"/>
+                <path d="M 29 60 Q 35 69 47 68" fill="none" stroke="#1e2436" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="48" cy="68" r="2.6" fill="#38f2ff" stroke="#0f172a" stroke-width="1.2"/>
             </g>
         `;
     case 'shades':
@@ -613,8 +658,11 @@ export class PetSprite {
         this._accessoryId = normalized;
         if (this._accessoryEl) {
             this._accessoryEl.src = url;
-            if (this._accessoryEl.style)
+            if (this._accessoryEl.style) {
                 this._accessoryEl.style.display = 'block';
+                this._accessoryEl.style.transformOrigin = '50% 28%';
+                this._accessoryEl.style.transform = getAccessoryFitTransform(this.id, normalized);
+            }
             this._accessoryEl.classList?.remove?.('is-hidden');
             if (this._accessoryEl.dataset)
                 this._accessoryEl.dataset.accessory = normalized;

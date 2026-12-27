@@ -33,16 +33,11 @@
 
 ## ✨ 桌宠角色一览
 
-<div align="center">
-
-| 🐉 龙娘（Codex / GPT） | 🐉 开心互动 | 🐱 猫娘（Antigravity / Gemini） | 🐱 开心互动 |
-| :---: | :---: | :---: | :---: |
-| <img src="assets/codex/body_idle.png" width="112" alt="龙娘待机" /> | <img src="assets/codex/body_happy.png" width="112" alt="龙娘开心" /> | <img src="assets/antigravity/body_idle.png" width="112" alt="猫娘待机" /> | <img src="assets/antigravity/body_happy.png" width="112" alt="猫娘开心" /> |
-| 傲娇护短的银发小龙娘 | 双击摸头触发台词与粒子 | 活泼粘人的紫发反重力猫娘 | 支持 5 套独立换肤与 8 款头饰 |
-
-</div>
-
-> 除龙娘与猫娘外，插件化引擎注册表还内置了 **Claude 狐娘**、**Cursor 鸮灵** 与 **GitHub Copilot 柴犬** 三位 SVG 伴侣，可在「偏好设置 → 引擎与 CLI」中一键启用。
+| 角色 | 对应引擎 | 性格与特色 |
+| --- | --- | --- |
+| 🐉 **龙娘** | Codex / GPT | 傲娇护短的银发小龙娘，自带龙翼与尾巴骨骼动画，双击摸头会触发害羞台词与双宠吃醋小剧场 |
+| 🐱 **猫娘** | Antigravity / Gemini | 活泼粘人的紫发反重力猫娘，实时同步 5 小时 + 周配额，支持 5 套独立皮肤与 8 款贴合头饰 |
+| 🦊 **狐娘** · 🦉 **鸮灵** · 🐕 **柴犬** | Claude Code / Cursor / Copilot | 插件化注册表内置 SVG 伴侣，可在「偏好设置 → 引擎与 CLI」随时一键启用 |
 
 ---
 

@@ -33,16 +33,11 @@ Built with **Electron 38 + pure Node.js ESM** (zero third-party runtime dependen
 
 ## ✨ Meet the Companions
 
-<div align="center">
-
-| 🐉 Dragon Girl (Codex / GPT) | 🐉 Happy Reaction | 🐱 Cat Girl (Antigravity / Gemini) | 🐱 Happy Reaction |
-| :---: | :---: | :---: | :---: |
-| <img src="assets/codex/body_idle.png" width="112" alt="Dragon Girl Idle" /> | <img src="assets/codex/body_happy.png" width="112" alt="Dragon Girl Happy" /> | <img src="assets/antigravity/body_idle.png" width="112" alt="Cat Girl Idle" /> | <img src="assets/antigravity/body_happy.png" width="112" alt="Cat Girl Happy" /> |
-| Tsundere silver-haired dragon companion | Double-click headpat animations & particles | Energetic anti-gravity cat companion | 5 independent skins & 8 wearable accessories |
-
-</div>
-
-> Plus built-in SVG companions for **Claude Fox**, **Cursor Owl**, and **GitHub Copilot Shiba**, toggleable anytime under **Settings → Providers**.
+| Companion | Provider | Personality & Highlights |
+| --- | --- | --- |
+| 🐉 **Dragon Girl** | Codex / GPT | Tsundere silver-haired dragon with animated wings & tail, double-click headpat reactions, and dual-pet jealousy skits |
+| 🐱 **Cat Girl** | Antigravity / Gemini | Energetic anti-gravity cat companion with live 5h + weekly quota tracking, 5 independent skins, and 8 fitted head accessories |
+| 🦊 **Fox** · 🦉 **Owl** · 🐕 **Shiba** | Claude Code / Cursor / Copilot | Built-in SVG companions via the plugin registry, toggleable anytime in **Settings → Providers** |
 
 ---
 

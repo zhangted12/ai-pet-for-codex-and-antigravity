@@ -19,7 +19,12 @@ export const PET_DIRS = ['codex', 'antigravity'];
 
 function sha256(filePath) {
   const hash = crypto.createHash('sha256');
-  hash.update(fs.readFileSync(filePath));
+  const raw = fs.readFileSync(filePath);
+  if (filePath.toLowerCase().endsWith('.json')) {
+    hash.update(raw.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+  } else {
+    hash.update(raw);
+  }
   return hash.digest('hex');
 }
 

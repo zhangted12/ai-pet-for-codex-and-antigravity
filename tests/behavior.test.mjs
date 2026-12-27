@@ -247,8 +247,8 @@ test('resetLines parity with tests/resetLines.js and tests/resetCards.js plus so
     const deadline = 1798258743;
     const cutoff = deadline - 72 * 3600;
     const cards = { count: 2, expirations: [deadline, deadline + 1] };
-    const urgent = liveCards(cards, cutoff);
-    const regular = liveCards(cards, cutoff - 1);
+    const urgent = liveCards(cards, cutoff, { timeZone: 'Asia/Shanghai' });
+    const regular = liveCards(cards, cutoff - 1, { timeZone: 'Asia/Shanghai' });
     assert.equal(liveCards(null), null);
     assert.equal(liveCards(cards, deadline + 1), null);
     assert.equal(liveCards(cards, deadline).count, 1);

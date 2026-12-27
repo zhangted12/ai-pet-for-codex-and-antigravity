@@ -61,6 +61,7 @@ export function createBuilderConfig(flavorInput, { dir = false } = {}) {
   files.push(
     '!dist/**/*',
     '!packages/**/*',
+    '!docs/**/*',
     '!.github/**/*',
     '!tests/**/*',
     '!scripts/**/*',

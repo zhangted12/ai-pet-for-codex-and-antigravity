@@ -1,6 +1,6 @@
 {
   "name": "ai-pet-windows",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Windows desktop AI quota pet supporting GPT (Codex), Gemini (Antigravity), and dual-pet editions",
   "author": "AI Pet Contributors",
   "license": "MIT",

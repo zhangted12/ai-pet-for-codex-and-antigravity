@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - windows
   pull_request:
 
 jobs:
@@ -27,7 +28,7 @@ jobs:
 
       - name: Install dependencies
         shell: bash
-        run: npm ci || npm install --ignore-scripts
+        run: npm ci --ignore-scripts || npm install --ignore-scripts
 
       - name: Run unit tests
         run: npm test

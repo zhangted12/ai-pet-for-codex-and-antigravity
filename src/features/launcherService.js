@@ -182,15 +182,7 @@ function firstExistingFile(candidates) {
 
 function scanPyCharm(env, platform) {
     const joinFn = platform === 'win32' ? path.win32.join : path.posix.join;
-    const directCandidates = [
-        'D:\\pycharm\\PyCharm 2026.2.3\\bin\\pycharm64.exe',
-    ];
-    const direct = firstExistingFile(directCandidates);
-    if (direct)
-        return direct;
-
     const roots = [
-        'D:\\pycharm',
         'C:\\Program Files\\JetBrains',
     ];
     if (env.LOCALAPPDATA) {
@@ -244,7 +236,6 @@ function detectDesktopApps(env = process.env, platform = process.platform) {
 
     const cursorPath = firstExistingFile([
         localAppData && joinFn(localAppData, 'Programs', 'cursor', 'Cursor.exe'),
-        'D:\\cursor\\cursor\\Cursor.exe',
         'C:\\Program Files\\cursor\\Cursor.exe',
     ]) || findInPath('Cursor.exe', env, platform);
 

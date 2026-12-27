@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
+<img src="assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
 
 # AI Pet for Codex & Antigravity · Windows Edition
 
@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="./docs/images/hero-banner.jpg" alt="AI Pet Desktop Companion Hero Banner" width="100%" />
+<img src="docs/images/demo-action-hub.png" alt="AI Pet Live Screenshot: Dual Companions, Accessories & Orbital Action Hub" width="100%" />
 
 </div>
 
@@ -37,7 +37,7 @@ Built with **Electron 38 + pure Node.js ESM** (zero third-party runtime dependen
 
 | 🐉 Dragon Girl (Codex / GPT) | 🐉 Happy Reaction | 🐱 Cat Girl (Antigravity / Gemini) | 🐱 Happy Reaction |
 | :---: | :---: | :---: | :---: |
-| <img src="./assets/codex/body_idle.png" width="112" alt="Dragon Girl Idle" /> | <img src="./assets/codex/body_happy.png" width="112" alt="Dragon Girl Happy" /> | <img src="./assets/antigravity/body_idle.png" width="112" alt="Cat Girl Idle" /> | <img src="./assets/antigravity/body_happy.png" width="112" alt="Cat Girl Happy" /> |
+| <img src="assets/codex/body_idle.png" width="112" alt="Dragon Girl Idle" /> | <img src="assets/codex/body_happy.png" width="112" alt="Dragon Girl Happy" /> | <img src="assets/antigravity/body_idle.png" width="112" alt="Cat Girl Idle" /> | <img src="assets/antigravity/body_happy.png" width="112" alt="Cat Girl Happy" /> |
 | Tsundere silver-haired dragon companion | Double-click headpat animations & particles | Energetic anti-gravity cat companion | 5 independent skins & 8 wearable accessories |
 
 </div>
@@ -46,10 +46,14 @@ Built with **Electron 38 + pure Node.js ESM** (zero third-party runtime dependen
 
 ---
 
-## 🚀 Feature Showcase
+## 🚀 Live Screenshots & Feature Highlights
 
 <div align="center">
-  <img src="./docs/images/features-overview.jpg" alt="AI Pet Features Overview" width="100%" />
+
+| 📊 Live Quota Hover Card & Dual-Pet Panel | 🎨 Skins Workshop (Independent Per-Pet Skins) |
+| :---: | :---: |
+| <img src="docs/images/demo-quota-card.png" alt="Live Quota Hover Card and Panel Screenshot" width="100%" /> | <img src="docs/images/demo-skins-settings.png" alt="Skins Workshop Per-Pet Selector Screenshot" width="100%" /> |
+
 </div>
 
 <br />

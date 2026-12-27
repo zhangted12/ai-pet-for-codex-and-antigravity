@@ -159,9 +159,22 @@ export function formatDateTime(epochSec, { locale = 'zh-CN', timeZone = 'auto' }
     }
     const resolvedLocale = resolveLocale(locale);
     const resolvedTz = resolveTimeZone(timeZone);
+    if (resolvedLocale === 'zh-CN') {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: resolvedTz,
+            month: 'numeric',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hourCycle: 'h23',
+        }).formatToParts(epochSec * 1000);
+        const get = type => parts.find(p => p.type === type)?.value ?? '';
+        return `${get('month')}月${get('day')}日 ${get('hour')}:${get('minute')}:${get('second')}`;
+    }
     const formatter = new Intl.DateTimeFormat(resolvedLocale, {
         timeZone: resolvedTz,
-        month: resolvedLocale === 'zh-CN' ? 'long' : 'short',
+        month: 'short',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',

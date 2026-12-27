@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
+<img src="assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
 
 # AI Pet for Codex & Antigravity · Windows 桌面宠物
 
@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="./docs/images/hero-banner.jpg" alt="AI Pet Desktop Companion Hero Banner" width="100%" />
+<img src="docs/images/demo-action-hub.png" alt="AI Pet 实机界面：双宠独立换肤、头饰与环形功能轮盘" width="100%" />
 
 </div>
 
@@ -37,7 +37,7 @@
 
 | 🐉 龙娘（Codex / GPT） | 🐉 开心互动 | 🐱 猫娘（Antigravity / Gemini） | 🐱 开心互动 |
 | :---: | :---: | :---: | :---: |
-| <img src="./assets/codex/body_idle.png" width="112" alt="龙娘待机" /> | <img src="./assets/codex/body_happy.png" width="112" alt="龙娘开心" /> | <img src="./assets/antigravity/body_idle.png" width="112" alt="猫娘待机" /> | <img src="./assets/antigravity/body_happy.png" width="112" alt="猫娘开心" /> |
+| <img src="assets/codex/body_idle.png" width="112" alt="龙娘待机" /> | <img src="assets/codex/body_happy.png" width="112" alt="龙娘开心" /> | <img src="assets/antigravity/body_idle.png" width="112" alt="猫娘待机" /> | <img src="assets/antigravity/body_happy.png" width="112" alt="猫娘开心" /> |
 | 傲娇护短的银发小龙娘 | 双击摸头触发台词与粒子 | 活泼粘人的紫发反重力猫娘 | 支持 5 套独立换肤与 8 款头饰 |
 
 </div>
@@ -46,10 +46,14 @@
 
 ---
 
-## 🚀 核心功能全景
+## 🚀 实机界面与核心功能
 
 <div align="center">
-  <img src="./docs/images/features-overview.jpg" alt="AI Pet Features Overview" width="100%" />
+
+| 📊 实时额度悬浮卡与双宠监控面板 | 🎨 皮肤工坊（支持按桌宠独立换肤） |
+| :---: | :---: |
+| <img src="docs/images/demo-quota-card.png" alt="实时额度悬浮卡与监控面板实机截图" width="100%" /> | <img src="docs/images/demo-skins-settings.png" alt="皮肤工坊独立换肤实机截图" width="100%" /> |
+
 </div>
 
 <br />

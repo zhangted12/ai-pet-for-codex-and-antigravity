@@ -1,9 +1,58 @@
 export const MARGIN = 10;
+export const DEFAULT_ACTIVITY_ZONE = 'bottom-bar';
+export const ACTIVITY_ZONES = Object.freeze([
+    'bottom-bar',
+    'bottom-right',
+    'bottom-left',
+    'bottom-half',
+    'full',
+]);
+
 const BOTTOM_DISTANCE = 48;
 const GRACE_MS = 2500;
 const FRAME_MS = 16;
 const MIN_OUTING = 50;
 const SOLO_HOME_RADIUS = 320;
+
+export function computeActivityZoneBounds(area, size, zone = 'full', petCount = 1) {
+    if (!area)
+        return null;
+    const fullLeft = area.x + MARGIN;
+    const fullRight = area.x + area.width - size - MARGIN;
+    const fullTop = area.y + MARGIN;
+    const fullBottom = area.y + area.height - size - MARGIN;
+    const minSpan = petCount > 1 ? size + 40 : 40;
+    if (fullRight < fullLeft || fullBottom < fullTop)
+        return null;
+
+    const resolvedZone = ACTIVITY_ZONES.includes(zone) ? zone : 'full';
+    if (resolvedZone === 'bottom-bar') {
+        return { left: fullLeft, right: fullRight, top: fullBottom, bottom: fullBottom, lockBottom: true };
+    }
+    if (resolvedZone === 'bottom-right') {
+        const desiredLeft = area.x + Math.round(area.width * 0.65);
+        const left = clamp(Math.min(desiredLeft, fullRight - minSpan), fullLeft, fullRight);
+        return { left, right: fullRight, top: fullBottom, bottom: fullBottom, lockBottom: true };
+    }
+    if (resolvedZone === 'bottom-left') {
+        const desiredRight = area.x + Math.round(area.width * 0.35) - size;
+        const right = clamp(Math.max(desiredRight, fullLeft + minSpan), fullLeft, fullRight);
+        return { left: fullLeft, right, top: fullBottom, bottom: fullBottom, lockBottom: true };
+    }
+    if (resolvedZone === 'bottom-half') {
+        const halfTop = clamp(area.y + Math.round(area.height * 0.58), fullTop, fullBottom);
+        return { left: fullLeft, right: fullRight, top: halfTop, bottom: fullBottom, lockBottom: false };
+    }
+    return { left: fullLeft, right: fullRight, top: fullTop, bottom: fullBottom, lockBottom: false };
+}
+
+const BASE_SPEEDS = Object.freeze({
+    codex: 42,
+    antigravity: 46,
+    claude: 44,
+    cursor: 40,
+    copilot: 48,
+});
 
 function defaultNow() {
     return performance.now();
@@ -13,31 +62,65 @@ function clamp(x, min, max) {
     return Math.max(min, Math.min(max, x));
 }
 
+function canUseRaf() {
+    return typeof globalThis.requestAnimationFrame === 'function' &&
+        typeof globalThis.cancelAnimationFrame === 'function';
+}
+
 export class PetWalker {
     constructor(sprites, onMeet = () => {}, options = {}) {
-        this._pets = sprites.map(sprite => ({sprite, moving: false, blocked: true}));
+        this._pets = (sprites ?? []).map(sprite => ({sprite, moving: false, blocked: true}));
         this._onMeet = onMeet;
         this._now = options.now ?? defaultNow;
+        this._useRaf = options.useRaf !== false && canUseRaf();
         this._timer = null;
+        this._rafId = null;
         this._bounds = null;
+        this._lastArea = null;
+        this._zone = options.zone ?? 'full';
+        this._size = 104;
+        this._skipPass = false;
         this.atBottom = false;
     }
 
-    setArea(area, anchorX, size) {
+    setZone(zone) {
+        const next = ACTIVITY_ZONES.includes(zone) ? zone : 'full';
+        this._zone = next;
+    }
+
+    setSprites(sprites, area = null, anchorX = null, size = null, options = null) {
+        this.pause();
+        this._pets = (sprites ?? []).map(sprite => ({sprite, moving: false, blocked: true}));
+        this._skipPass = false;
+        const targetArea = area ?? this._lastArea;
+        const targetSize = size ?? this._size;
+        if (targetArea && this._pets.length) {
+            const resolvedAnchor = anchorX ?? this._pets[0].sprite.getPosition().x;
+            this.setArea(targetArea, resolvedAnchor, targetSize, options ?? { zone: this._zone });
+        } else {
+            this._bounds = null;
+        }
+    }
+
+    setArea(area, anchorX, size, options = null) {
         this.pause();
         this._bounds = null;
+        this._lastArea = area ? {...area} : null;
+        if (options && typeof options.zone === 'string') {
+            this._zone = ACTIVITY_ZONES.includes(options.zone) ? options.zone : 'full';
+        }
         if (!area || !this._pets.length)
             return;
-        const left = area.x + MARGIN;
-        const right = area.x + area.width - size - MARGIN;
-        const top = area.y + MARGIN;
-        const bottom = area.y + area.height - size - MARGIN;
+        const computed = computeActivityZoneBounds(area, size, this._zone, this._pets.length);
+        if (!computed)
+            return;
+        const { left, right, top, bottom, lockBottom } = computed;
         const minSpan = this._pets.length > 1 ? size : 0;
         if (right <= left + minSpan || bottom < top)
             return;
-        const firstPos = this._pets[0].sprite.getPosition();
-        const bottomGap = area.y + area.height - (firstPos.y + size);
-        this.atBottom = bottomGap <= BOTTOM_DISTANCE;
+        this.atBottom = lockBottom || this._pets.every(
+            pet => area.y + area.height - (pet.sprite.getPosition().y + size) <= BOTTOM_DISTANCE,
+        );
         this._bounds = {left, right, top, bottom};
         this._size = size;
         for (const pet of this._pets) {
@@ -48,8 +131,55 @@ export class PetWalker {
             pet.homeY = pet.y;
             pet.sprite.setPosition(pet.x, pet.y);
         }
+        if (this._pets.length >= 3)
+            this._separateOverlaps();
         this._skipPass = false;
         this._depart(this._now());
+    }
+
+    _separateOverlaps() {
+        const {left, right} = this._bounds;
+        const size = this._size;
+        const placed = [];
+        // Place sleeping pets first so they remain stationary whenever possible.
+        const order = [...this._pets].sort((a, b) => {
+            const aSleep = a.sprite.mood === 'depleted' ? 0 : 1;
+            const bSleep = b.sprite.mood === 'depleted' ? 0 : 1;
+            return aSleep - bSleep;
+        });
+
+        for (const pet of order) {
+            const collides = x => placed.some(
+                other => Math.abs(x - other.x) < size && Math.abs(pet.y - other.y) < size,
+            );
+            if (!collides(pet.x)) {
+                placed.push(pet);
+                continue;
+            }
+            let chosen = null;
+            const maxSteps = Math.ceil((right - left) / Math.max(1, size)) + 2;
+            for (let step = 1; step <= maxSteps; step += 1) {
+                for (const dir of [1, -1]) {
+                    const candidate = clamp(pet.x + dir * step * size, left, right);
+                    if (!collides(candidate)) {
+                        chosen = candidate;
+                        break;
+                    }
+                }
+                if (chosen !== null)
+                    break;
+            }
+            if (chosen === null) {
+                // Narrow screen fallback: distribute evenly across [left, right].
+                const idx = this._pets.indexOf(pet);
+                const span = Math.max(0, right - left);
+                chosen = Math.round(left + (span * idx) / Math.max(1, this._pets.length - 1));
+            }
+            pet.x = chosen;
+            pet.homeX = chosen;
+            pet.sprite.setPosition(pet.x, pet.y);
+            placed.push(pet);
+        }
     }
 
     _depart(time) {
@@ -61,6 +191,11 @@ export class PetWalker {
             pet.returning = false;
             pet.ready = time + GRACE_MS + Math.random() * 1500;
             this._targetSolo(pet);
+            return;
+        }
+
+        if (this._pets.length >= 3) {
+            this._departMulti(time);
             return;
         }
 
@@ -102,6 +237,107 @@ export class PetWalker {
         first.meetX = clamp(Math.round((a.targetX + b.targetX - size) / 2), left, right - size);
         second.meetX = first.meetX + size;
         first.meetY = second.meetY = Math.round((a.targetY + b.targetY) / 2);
+    }
+
+    _departMulti(time) {
+        for (const pet of this._pets)
+            pet.sleep = pet.sprite.mood === 'depleted';
+        this._separateOverlaps();
+        for (const pet of this._pets) {
+            pet.partner = null;
+            if (pet.sleep)
+                continue;
+            pet.returning = false;
+            pet.ready = time + GRACE_MS + Math.random() * 2000;
+            this._targetMulti(pet);
+        }
+        this._skipPass = false;
+    }
+
+    _targetMulti(pet) {
+        const {left, right, top, bottom} = this._bounds;
+        const size = this._size;
+        const peers = this._pets.filter(p => p !== pet && p.sprite.visible !== false);
+
+        if (this.atBottom) {
+            const roomLeft = pet.x - left;
+            const roomRight = right - pet.x;
+            let direction;
+            if (roomLeft < MIN_OUTING)
+                direction = 1;
+            else if (roomRight < MIN_OUTING)
+                direction = -1;
+            else
+                direction = Math.random() < 0.5 ? -1 : 1;
+
+            let bestX = Math.round(clamp(pet.x + direction * this._speed(pet) * (8 + Math.random() * 8), left, right));
+            for (let attempt = 0; attempt < 6; attempt += 1) {
+                const candidate = attempt === 0
+                    ? bestX
+                    : Math.round(left + Math.random() * (right - left));
+                const clear = peers.every(other => {
+                    const ox = other.sleep ? other.x : (other.targetX ?? other.x);
+                    return Math.abs(candidate - ox) >= size;
+                });
+                if (clear && Math.abs(candidate - pet.x) >= MIN_OUTING) {
+                    bestX = candidate;
+                    break;
+                }
+            }
+            if (Math.abs(bestX - pet.x) < MIN_OUTING)
+                bestX = roomRight >= roomLeft ? right : left;
+            pet.targetX = bestX;
+            pet.targetY = bottom;
+            return;
+        }
+
+        let x = Math.round(left + Math.random() * (right - left));
+        let y = Math.round(top + Math.random() * (bottom - top));
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+            const cx = Math.round(left + Math.random() * (right - left));
+            const cy = Math.round(top + Math.random() * (bottom - top));
+            const farEnough = Math.hypot(cx - pet.x, cy - pet.y) >= size;
+            const clear = peers.every(other => {
+                const ox = other.sleep ? other.x : (other.targetX ?? other.x);
+                const oy = other.sleep ? other.y : (other.targetY ?? other.y);
+                return Math.abs(cx - ox) >= size || Math.abs(cy - oy) >= size;
+            });
+            if (farEnough && clear) {
+                x = cx;
+                y = cy;
+                break;
+            }
+        }
+        if (Math.hypot(x - pet.x, y - pet.y) < size) {
+            x = pet.x < (left + right) / 2 ? right : left;
+            y = pet.y < (top + bottom) / 2 ? bottom : top;
+        }
+        pet.targetX = x;
+        pet.targetY = y;
+    }
+
+    _pickPartner(pet) {
+        const candidates = this._pets.filter(other =>
+            other !== pet && other.sprite.visible !== false && (!other.blocked || other.sleep),
+        );
+        if (!candidates.length)
+            return null;
+        return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    _nearestSleeper(pet) {
+        let best = null;
+        let bestDist = Infinity;
+        for (const other of this._pets) {
+            if (other === pet || !other.sleep || other.sprite.visible === false)
+                continue;
+            const d = Math.hypot(other.x - pet.x, other.y - pet.y);
+            if (d < bestDist) {
+                bestDist = d;
+                best = other;
+            }
+        }
+        return best;
     }
 
     _targetSolo(pet) {
@@ -216,11 +452,9 @@ export class PetWalker {
     _speed(pet) {
         if (pet.sprite.mood === 'low')
             return this.atBottom ? 26 : 48;
-        const base = pet.sprite.id === 'codex'
-            ? 42
-            : pet.sprite.id === 'antigravity'
-                ? 46
-                : (pet === this._pets[0] ? 42 : 46);
+        const id = pet.sprite.id;
+        const idx = this._pets.indexOf(pet);
+        const base = BASE_SPEEDS[id] ?? (idx % 2 === 0 ? 42 : 46);
         return base * (this.atBottom ? 1 : 2);
     }
 
@@ -250,6 +484,11 @@ export class PetWalker {
         if (this._timer !== null) {
             clearTimeout(this._timer);
             this._timer = null;
+        }
+        if (this._rafId !== null) {
+            if (typeof globalThis.cancelAnimationFrame === 'function')
+                globalThis.cancelAnimationFrame(this._rafId);
+            this._rafId = null;
         }
     }
 
@@ -295,12 +534,38 @@ export class PetWalker {
             return;
         this._last = Math.max(time, ready - FRAME_MS);
         const delay = Math.max(FRAME_MS, Math.ceil(ready - time));
+
+        // When actively walking in a browser/Electron window, drive frames with requestAnimationFrame
+        // for silky smooth 60Hz/120Hz/144Hz/240Hz display pacing.
+        if (this._useRaf && delay === FRAME_MS) {
+            const stepRaf = () => {
+                this._rafId = null;
+                const tick = this._now();
+                this._advance(tick, Math.min(80, Math.max(0, tick - this._last)));
+                // An encounter can synchronously pause us or start a new schedule.
+                if (this._timer !== null || this._rafId !== null || !this._bounds || this._pets.every(p => p.blocked))
+                    return;
+                if (this._pets.some(p => !p.blocked && p.ready <= tick)) {
+                    this._last = tick;
+                    this._rafId = globalThis.requestAnimationFrame(stepRaf);
+                    return;
+                }
+                this._schedule(tick);
+            };
+            this._rafId = globalThis.requestAnimationFrame(stepRaf);
+            return;
+        }
+
         const run = () => {
             this._timer = null;
             const tick = this._now();
+            if (this._useRaf && delay > FRAME_MS) {
+                this._schedule(tick);
+                return;
+            }
             this._advance(tick, Math.min(80, Math.max(0, tick - this._last)));
             // An encounter can synchronously pause us or start a new schedule.
-            if (this._timer !== null || !this._bounds || this._pets.every(p => p.blocked))
+            if (this._timer !== null || this._rafId !== null || !this._bounds || this._pets.every(p => p.blocked))
                 return;
             if (delay === FRAME_MS && this._pets.some(p => !p.blocked && p.ready <= tick)) {
                 this._last = tick;
@@ -393,6 +658,11 @@ export class PetWalker {
             return;
         }
 
+        if (this._pets.length >= 3) {
+            this._advanceMulti(time, dt);
+            return;
+        }
+
         const [a, b] = this._pets;
         for (const pet of this._pets) {
             if (pet.blocked || time < pet.ready)
@@ -418,6 +688,47 @@ export class PetWalker {
                 return;
             } else {
                 pet.ready = Infinity;
+            }
+        }
+    }
+
+    _advanceMulti(time, dt) {
+        const {left, right, top, bottom} = this._bounds;
+        for (const pet of this._pets) {
+            if (pet.blocked || time < pet.ready)
+                continue;
+            const sleeper = this._nearestSleeper(pet);
+            if (pet.returning && pet.partner && pet.partner.sprite.visible !== false) {
+                const slotX = this._beside(pet.partner, pet.x);
+                pet.targetX = clamp(slotX, left, right);
+                pet.targetY = this.atBottom ? bottom : clamp(pet.partner.y, top, bottom);
+            }
+            if (!this._move(pet, sleeper, dt))
+                continue;
+            this._stop(pet);
+            if (!pet.returning) {
+                const partner = this._pickPartner(pet);
+                if (partner) {
+                    pet.returning = true;
+                    pet.partner = partner;
+                    pet.targetX = clamp(this._beside(partner, pet.x), left, right);
+                    pet.targetY = this.atBottom ? bottom : clamp(partner.y, top, bottom);
+                    pet.ready = time + 3000 + Math.random() * 5000;
+                } else {
+                    pet.ready = time + 3000 + Math.random() * 5000;
+                    this._targetMulti(pet);
+                }
+            } else {
+                const partner = pet.partner;
+                pet.returning = false;
+                pet.partner = null;
+                pet.ready = time + 3000 + Math.random() * 5000;
+                this._targetMulti(pet);
+                if (partner && partner.sprite.visible !== false && (!partner.blocked || partner.sleep)) {
+                    this._stop(partner);
+                    this._onMeet(pet.sprite.id, partner.sprite.id);
+                    return;
+                }
             }
         }
     }

@@ -1,3 +1,7 @@
+import {PROVIDER_META} from '../shared/constants.js';
+import {resolveLocale} from '../shared/i18n.js';
+import {buildCompanionSvgDataUrl, mergeSkinCharacter} from '../shared/skinCatalog.js';
+
 const BODY_FRAMES = {idle: 'body_idle', low: 'body_low', depleted: 'depleted', error: 'error'};
 const FRAMES = [
     ...Object.values(BODY_FRAMES),
@@ -11,11 +15,68 @@ const FRAMES = [
 const WALK_FRAMES = ['walk_1', 'walk_2', 'walk_3', 'walk_4'];
 const LOW_WALK_FRAMES = WALK_FRAMES.map(frame => `low_${frame}`);
 
+const SVG_FRAME_TO_MOOD = Object.freeze({
+    body_idle: 'idle',
+    body_low: 'low',
+    depleted: 'depleted',
+    error: 'error',
+    body_blink: 'blink',
+    body_happy: 'happy',
+    body_low_blink: 'blink',
+    body_low_fluster: 'low',
+    body_drag: 'drag',
+    body_jealous: 'jealous',
+    body_working: 'working',
+    walk_1: 'idle',
+    walk_2: 'idle',
+    walk_3: 'idle',
+    walk_4: 'idle',
+    low_walk_1: 'low',
+    low_walk_2: 'low',
+    low_walk_3: 'low',
+    low_walk_4: 'low',
+});
+
+const ACTIVITY_WORKING_STATES = new Set(['thinking', 'coding', 'testing']);
+
+const REACTION_NORMALIZE_MAP = Object.freeze({
+    happy: 'happy',
+    eat: 'happy',
+    celebrate: 'happy',
+    jealous: 'jealous',
+    tease: 'jealous',
+    sad: 'jealous',
+    nod: 'nod',
+    work: 'nod',
+    sleep: 'nod',
+    idle: 'nod',
+});
+
+const ACTIVITY_BADGES = Object.freeze({
+    'en-US': Object.freeze({
+        thinking: '⚡ Thinking',
+        coding: '💻 Coding',
+        testing: '🧪 Testing',
+        waiting_approval: '🔔 Approval!',
+        completed: '✅ Done',
+        error: '⚠️ Error',
+    }),
+    'zh-CN': Object.freeze({
+        thinking: '⚡ 思考中',
+        coding: '💻 编码中',
+        testing: '🧪 测试中',
+        waiting_approval: '🔔 待审批!',
+        completed: '✅ 已完成',
+        error: '⚠️ 出错',
+    }),
+});
+
 const EASE_IN_OUT_SINE = 'cubic-bezier(0.37, 0, 0.63, 1)';
 const EASE_OUT_QUAD = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)';
 const FADE_MS = 180;
 const WALK_FADE_MS = 150;
 const BLINK_DURATION = 150;
+const COMPLETED_BADGE_MS = 4500;
 
 const REST = {scaleX: 1, scaleY: 1, ty: 0, rot: 0};
 
@@ -31,63 +92,6 @@ const LOW_PARTS = {
     wing_right: {angle: -4.5, halfCycle: 415},
     tail: {angle: 5, halfCycle: 670},
     ahoge: {angle: 4, halfCycle: 260},
-};
-
-const CHARACTERS = {
-    codex: {
-        sleepInhale: 2450,
-        sway: 1,
-        inhale: 1600,
-        lift: 2.5,
-        stretch: 1.025,
-        inward: 1,
-        parts: {
-            wing_left: {angle: 8, halfCycle: 725, excitedAngle: 13, excitedHalfCycle: 235, wing: true},
-            wing_right: {angle: -8, halfCycle: 725, excitedAngle: -13, excitedHalfCycle: 235, wing: true},
-            tail: {angle: 7, halfCycle: 1050, excitedAngle: 12, excitedHalfCycle: 360},
-            ahoge: {angle: 8, halfCycle: 900, excitedAngle: 13, excitedHalfCycle: 305},
-        },
-        quota: {
-            idle: percent => percent === null
-                ? '暂时查不到五小时额度。慢慢来，我陪你。'
-                : `五小时额度还剩 ${percent}%。慢慢来，我陪你。`,
-            low: percent => `只剩 ${percent}% 了。先把额度留给要紧事，好吗？`,
-            depleted: () => '额度用完了。趁重置前，陪我歇一会儿吧。',
-            error: () => '唔，暂时查不到额度。等有消息了再告诉你。',
-        },
-        lines: [
-            '咳……就准你再摸一下。翅膀可不许碰。',
-            '尾巴摇了？只是这儿风有点大。',
-            '辛苦了，靠着我的翅膀歇一会儿吧。',
-            '发饰歪了吗？那就麻烦你帮我扶一下。',
-        ],
-    },
-    antigravity: {
-        sleepInhale: 2100,
-        sway: 1.5,
-        inhale: 1150,
-        lift: 3,
-        stretch: 1.035,
-        inward: -1,
-        parts: {
-            tail: {angle: 12, halfCycle: 575, excitedAngle: 15, excitedHalfCycle: 245},
-            ahoge: {angle: 9, halfCycle: 700, excitedAngle: 14, excitedHalfCycle: 290},
-        },
-        quota: {
-            idle: percent => percent === null
-                ? '暂时查不到五小时额度，来摸摸我的尾巴吧！'
-                : `五小时额度还有 ${percent}%！尾巴已经摇起来啦！`,
-            low: percent => `喵呜，只剩 ${percent}%！咱们挑最重要的做！`,
-            depleted: () => '额度见底啦！等它重置的工夫，来陪我打个盹吧～',
-            error: () => '咦，额度藏哪儿了？我的雷达没扫到喵！',
-        },
-        lines: [
-            '摸到开关了！呼噜呼噜～',
-            '这边这边！另一只耳朵也要！',
-            '尾巴摇得太快？那是开心过载啦！',
-            '刚充满摸摸能量！看我原地蹦一下！',
-        ],
-    },
 };
 
 function randomDelay(min, max) {
@@ -121,15 +125,213 @@ function currentOpacity(el) {
     return Number.isFinite(inline) ? inline : 0;
 }
 
-export class PetSprite {
-    constructor(id, {size = 104, joints, assetBase = `app://local/assets/${id}`} = {}) {
-        const character = CHARACTERS[id];
-        if (!character)
-            throw new Error(`Unknown pet character: ${id}`);
+function setCssVar(el, name, value) {
+    if (el?.style && typeof el.style.setProperty === 'function')
+        el.style.setProperty(name, value);
+}
 
+export const ACCESSORY_IDS = Object.freeze([
+    'crown',
+    'headset',
+    'shades',
+    'grad-cap',
+    'ribbon',
+    'wizard',
+    'sakura',
+    'halo',
+]);
+
+const ACCESSORY_SVG_CACHE = new Map();
+
+function buildAccessoryInnerSvg(id) {
+    switch (id) {
+    case 'crown':
+        return `
+            <defs>
+                <linearGradient id="acc-crown-gold" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fff199"/>
+                    <stop offset="52%" stop-color="#f7be2d"/>
+                    <stop offset="100%" stop-color="#d48806"/>
+                </linearGradient>
+            </defs>
+            <g>
+                <path d="M 41 33 L 36 13 L 52 23 L 64 9 L 76 23 L 92 13 L 87 33 Q 64 38 41 33 Z"
+                      fill="url(#acc-crown-gold)" stroke="#6e4100" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M 42 29 Q 64 34 86 29" fill="none" stroke="#fff7c2" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+                <circle cx="36" cy="12" r="3.4" fill="#ffe675" stroke="#6e4100" stroke-width="1.8"/>
+                <circle cx="64" cy="8" r="4" fill="#ffe675" stroke="#6e4100" stroke-width="1.8"/>
+                <circle cx="92" cy="12" r="3.4" fill="#ffe675" stroke="#6e4100" stroke-width="1.8"/>
+                <polygon points="64,19 68.5,25 64,31 59.5,25" fill="#ff3b6b" stroke="#7a1130" stroke-width="1.4"/>
+                <circle cx="63" cy="23.5" r="1.2" fill="#ffd6e3"/>
+                <circle cx="49" cy="26.5" r="3.1" fill="#10b981" stroke="#065f46" stroke-width="1.3"/>
+                <circle cx="48.2" cy="25.6" r="0.9" fill="#a7f3d0"/>
+                <circle cx="79" cy="26.5" r="3.1" fill="#10b981" stroke="#065f46" stroke-width="1.3"/>
+                <circle cx="78.2" cy="25.6" r="0.9" fill="#a7f3d0"/>
+            </g>
+        `;
+    case 'headset':
+        return `
+            <defs>
+                <linearGradient id="acc-hs-neon" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#38f2ff"/>
+                    <stop offset="100%" stop-color="#a855f7"/>
+                </linearGradient>
+            </defs>
+            <g>
+                <path d="M 31 54 C 31 15, 97 15, 97 54" fill="none" stroke="#1e2436" stroke-width="9" stroke-linecap="round"/>
+                <path d="M 32 52 C 32 18, 96 18, 96 52" fill="none" stroke="url(#acc-hs-neon)" stroke-width="3.2" stroke-linecap="round"/>
+                <rect x="21" y="44" width="14" height="23" rx="6" fill="#23293d" stroke="#0f172a" stroke-width="2.2"/>
+                <rect x="24" y="48" width="5.5" height="15" rx="2.7" fill="#38f2ff" opacity="0.92"/>
+                <rect x="93" y="44" width="14" height="23" rx="6" fill="#23293d" stroke="#0f172a" stroke-width="2.2"/>
+                <rect x="98.5" y="48" width="5.5" height="15" rx="2.7" fill="#c084fc" opacity="0.92"/>
+                <path d="M 27 65 Q 32 76 47 75" fill="none" stroke="#1e2436" stroke-width="3.2" stroke-linecap="round"/>
+                <circle cx="48" cy="75" r="3" fill="#38f2ff" stroke="#0f172a" stroke-width="1.4"/>
+            </g>
+        `;
+    case 'shades':
+        return `
+            <defs>
+                <linearGradient id="acc-shades-lens" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#1e293b"/>
+                    <stop offset="50%" stop-color="#0f172a"/>
+                    <stop offset="100%" stop-color="#312e81"/>
+                </linearGradient>
+                <linearGradient id="acc-shades-rim" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#00f5ff"/>
+                    <stop offset="50%" stop-color="#818cf8"/>
+                    <stop offset="100%" stop-color="#f472b6"/>
+                </linearGradient>
+            </defs>
+            <g>
+                <path d="M 33 50 L 38 48 L 90 48 L 95 50" fill="none" stroke="url(#acc-shades-rim)" stroke-width="3" stroke-linecap="round"/>
+                <rect x="37" y="48" width="24" height="14" rx="3" fill="url(#acc-shades-lens)" stroke="url(#acc-shades-rim)" stroke-width="2.4"/>
+                <rect x="67" y="48" width="24" height="14" rx="3" fill="url(#acc-shades-lens)" stroke="url(#acc-shades-rim)" stroke-width="2.4"/>
+                <rect x="61" y="51" width="6" height="3.2" rx="1" fill="#00f5ff"/>
+                <rect x="41" y="51" width="4" height="4" fill="#ffffff" opacity="0.92"/>
+                <rect x="45" y="55" width="4" height="4" fill="#67e8f9" opacity="0.82"/>
+                <rect x="71" y="51" width="4" height="4" fill="#ffffff" opacity="0.92"/>
+                <rect x="75" y="55" width="4" height="4" fill="#f9a8d4" opacity="0.82"/>
+            </g>
+        `;
+    case 'grad-cap':
+        return `
+            <g>
+                <path d="M 45 27 L 45 36 Q 64 42 83 36 L 83 27 Z" fill="#1e2538" stroke="#0b1020" stroke-width="2.2" stroke-linejoin="round"/>
+                <polygon points="64,10 97,22 64,33 31,22" fill="#252f47" stroke="#0b1020" stroke-width="2.4" stroke-linejoin="round"/>
+                <polygon points="64,12.5 91,22 64,30.5 37,22" fill="none" stroke="#475569" stroke-width="1.2" opacity="0.7"/>
+                <circle cx="64" cy="21.5" r="3" fill="#fbbf24" stroke="#78350f" stroke-width="1.3"/>
+                <path d="M 64 21.5 Q 84 22 93 29 L 94 44" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+                <polygon points="94,42 90,51 98,51" fill="#f59e0b" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round"/>
+            </g>
+        `;
+    case 'ribbon':
+        return `
+            <defs>
+                <linearGradient id="acc-ribbon-pink" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ffb3c6"/>
+                    <stop offset="100%" stop-color="#ff4d88"/>
+                </linearGradient>
+            </defs>
+            <g>
+                <path d="M 59 27 L 49 41 L 57 38 L 62 29 Z" fill="#ff5c8a" stroke="#7a183b" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M 69 27 L 79 41 L 71 38 L 66 29 Z" fill="#ff5c8a" stroke="#7a183b" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M 61 24 C 46 11, 35 16, 39 27 C 42 35, 53 34, 61 28 Z" fill="url(#acc-ribbon-pink)" stroke="#7a183b" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M 67 24 C 82 11, 93 16, 89 27 C 86 35, 75 34, 67 28 Z" fill="url(#acc-ribbon-pink)" stroke="#7a183b" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M 48 24 Q 54 25 58 26" fill="none" stroke="#ffe5ec" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M 80 24 Q 74 25 70 26" fill="none" stroke="#ffe5ec" stroke-width="1.8" stroke-linecap="round"/>
+                <ellipse cx="64" cy="26" rx="5.5" ry="6" fill="#ff759f" stroke="#7a183b" stroke-width="2.1"/>
+                <circle cx="62.5" cy="24" r="1.5" fill="#fff0f3"/>
+            </g>
+        `;
+    case 'wizard':
+        return `
+            <defs>
+                <linearGradient id="acc-wiz-sky" x1="0" y1="0" x2="0.4" y2="1">
+                    <stop offset="0%" stop-color="#312e81"/>
+                    <stop offset="60%" stop-color="#1e1b4b"/>
+                    <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+            </defs>
+            <g>
+                <ellipse cx="64" cy="34" rx="35" ry="9" fill="#1e1b4b" stroke="#090d1f" stroke-width="2.4"/>
+                <path d="M 41 33 Q 48 16 61 6 Q 71 1 78 8 Q 71 11 72 17 Q 79 25 87 33 Q 64 39 41 33 Z"
+                      fill="url(#acc-wiz-sky)" stroke="#090d1f" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M 43 31 Q 64 37 85 31" fill="none" stroke="#a855f7" stroke-width="4.4" stroke-linecap="round"/>
+                <rect x="60" y="30" width="8" height="6" rx="1.4" fill="#fbbf24" stroke="#78350f" stroke-width="1.3"/>
+                <path d="M 58 17 L 59.5 20.5 L 63 22 L 59.5 23.5 L 58 27 L 56.5 23.5 L 53 22 L 56.5 20.5 Z" fill="#fde047"/>
+                <path d="M 70 15 A 4.2 4.2 0 1 0 74 21 A 3.1 3.1 0 1 1 70 15 Z" fill="#fef08a"/>
+                <circle cx="51" cy="27" r="1.5" fill="#fde047"/>
+                <circle cx="77" cy="26" r="1.4" fill="#e9d5ff"/>
+            </g>
+        `;
+    case 'sakura':
+        return `
+            <g transform="translate(83, 30) rotate(12)">
+                <ellipse cx="-11" cy="9" rx="7" ry="3.5" transform="rotate(-24 -11 9)" fill="#6ee7b7" stroke="#065f46" stroke-width="1.6"/>
+                <ellipse cx="10" cy="10" rx="6.5" ry="3.2" transform="rotate(28 10 10)" fill="#34d399" stroke="#065f46" stroke-width="1.6"/>
+                <path d="M 0 -2 C -6 -14, -2 -17, 0 -13 C 2 -17, 6 -14, 0 -2 Z" fill="#ffb3c6" stroke="#9d174d" stroke-width="1.6"/>
+                <path d="M 0 -2 C -6 -14, -2 -17, 0 -13 C 2 -17, 6 -14, 0 -2 Z" transform="rotate(72)" fill="#ffc2d4" stroke="#9d174d" stroke-width="1.6"/>
+                <path d="M 0 -2 C -6 -14, -2 -17, 0 -13 C 2 -17, 6 -14, 0 -2 Z" transform="rotate(144)" fill="#ffb3c6" stroke="#9d174d" stroke-width="1.6"/>
+                <path d="M 0 -2 C -6 -14, -2 -17, 0 -13 C 2 -17, 6 -14, 0 -2 Z" transform="rotate(216)" fill="#ffc2d4" stroke="#9d174d" stroke-width="1.6"/>
+                <path d="M 0 -2 C -6 -14, -2 -17, 0 -13 C 2 -17, 6 -14, 0 -2 Z" transform="rotate(288)" fill="#ffb3c6" stroke="#9d174d" stroke-width="1.6"/>
+                <circle cx="0" cy="0" r="3.6" fill="#ffd166" stroke="#92400e" stroke-width="1.2"/>
+                <circle cx="-1" cy="-1" r="1" fill="#fffbeb"/>
+            </g>
+        `;
+    case 'halo':
+        return `
+            <g>
+                <ellipse cx="64" cy="14" rx="27" ry="7.2" fill="none" stroke="#38f2ff" stroke-width="7.5" opacity="0.28"/>
+                <ellipse cx="64" cy="14" rx="27" ry="7.2" fill="none" stroke="#fde047" stroke-width="5.2" opacity="0.58"/>
+                <ellipse cx="64" cy="14" rx="27" ry="7.2" fill="none" stroke="#fffbeb" stroke-width="2.6"/>
+                <path d="M 30 10 L 31.3 13 L 34.3 14.3 L 31.3 15.6 L 30 18.6 L 28.7 15.6 L 25.7 14.3 L 28.7 13 Z" fill="#fef08a"/>
+                <path d="M 98 8 L 99 10.4 L 101.4 11.4 L 99 12.4 L 98 14.8 L 97 12.4 L 94.6 11.4 L 97 10.4 Z" fill="#67e8f9"/>
+            </g>
+        `;
+    default:
+        return '';
+    }
+}
+
+export function buildAccessorySvgDataUrl(accessoryId) {
+    if (typeof accessoryId !== 'string')
+        return null;
+    const normalized = accessoryId.trim().toLowerCase();
+    if (!ACCESSORY_IDS.includes(normalized))
+        return null;
+    if (ACCESSORY_SVG_CACHE.has(normalized))
+        return ACCESSORY_SVG_CACHE.get(normalized);
+
+    const inner = buildAccessoryInnerSvg(normalized);
+    if (!inner)
+        return null;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">${inner}</svg>`;
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    ACCESSORY_SVG_CACHE.set(normalized, url);
+    return url;
+}
+
+export class PetSprite {
+    constructor(id, {
+        size = 104,
+        joints = null,
+        assetBase = `app://local/assets/${id}`,
+        skin = null,
+        locale = 'zh-CN',
+        spriteMode = null,
+        accessory = null,
+    } = {}) {
         this.id = id;
-        this._character = character;
-        this._flies = id === 'codex';
+        this._meta = PROVIDER_META[id] ?? null;
+        this._locale = resolveLocale(locale);
+        this._skin = skin ?? null;
+        this._character = mergeSkinCharacter(id, this._skin, this._locale);
+
+        const isPngCapable = (id === 'codex' || id === 'antigravity') && Boolean(joints);
+        this._isSvgCompanion = spriteMode === 'svg-companion' ||
+            this._meta?.spriteMode === 'svg-companion' ||
+            !isPngCapable;
+        this._flies = id === 'codex' && !this._isSvgCompanion;
         this._size = size;
         this._assetBase = assetBase.replace(/\/+$/, '');
         this._x = 0;
@@ -137,28 +339,40 @@ export class PetSprite {
         this._tx = 0;
         this._ty = 0;
 
-        const frames = this._flies ? FRAMES : [...FRAMES, ...WALK_FRAMES, ...LOW_WALK_FRAMES];
-        const idleParts = Object.keys(this._character.parts);
-        const parts = [...idleParts, ...idleParts.map(name => `low_${name}`)];
-
-        this._urls = Object.fromEntries([...frames, ...parts].map(frame => [frame, `${this._assetBase}/${frame}.png`]));
+        this._urls = {};
         this._preloaded = [];
-        if (typeof Image === 'function') {
-            for (const url of Object.values(this._urls)) {
-                const img = new Image();
-                img.src = url;
-                this._preloaded.push(img);
+        this._parts = new Map();
+
+        if (this._isSvgCompanion) {
+            this._rebuildSvgUrls(this._skin?.theme);
+        } else {
+            const frames = this._flies ? FRAMES : [...FRAMES, ...WALK_FRAMES, ...LOW_WALK_FRAMES];
+            const idleParts = Object.keys(this._character.parts);
+            const parts = [...idleParts, ...idleParts.map(name => `low_${name}`)];
+            this._urls = Object.fromEntries([...frames, ...parts].map(frame => [frame, `${this._assetBase}/${frame}.png`]));
+            if (typeof Image === 'function') {
+                for (const url of Object.values(this._urls)) {
+                    const img = new Image();
+                    img.src = url;
+                    this._preloaded.push(img);
+                }
             }
         }
 
         // Root element stays stationary in layout; position/passing translation moves it cleanly.
         this.element = document.createElement('div');
-        this.element.className = `ai-pet-sprite ai-pet-sprite-${id}`;
+        this.element.className = `ai-pet-sprite ai-pet-sprite-${id}${this._isSvgCompanion ? ' is-svg-companion' : ''}`;
         this.element.tabIndex = 0;
         this.element.setAttribute('role', 'button');
         this.element.dataset.petId = id;
+        this.element.dataset.spriteMode = this._isSvgCompanion ? 'svg-companion' : 'png-rig';
         this.element.style.width = `${size}px`;
         this.element.style.height = `${size}px`;
+
+        // Separate activity pulse wrapper so energetic working pulse never fights shiver or breathing.
+        this._pulseEl = document.createElement('div');
+        this._pulseEl.className = 'ai-pet-rig';
+        this._pulseEl.style.transformOrigin = '50% 100%';
 
         // Separate shiver wrapper so horizontal micro-shiver never cancels breathing loops.
         this._shiverEl = document.createElement('div');
@@ -168,6 +382,11 @@ export class PetSprite {
         this._rig = document.createElement('div');
         this._rig.className = 'ai-pet-rig';
         this._rig.style.transformOrigin = '50% 100%';
+
+        // Separate cursor-look wrapper so gentle cursor tilt/lean never fights breathing, drag, or reactions.
+        this._lookEl = document.createElement('div');
+        this._lookEl.className = 'ai-pet-rig';
+        this._lookEl.style.transformOrigin = '50% 65%';
 
         // Separate nudge wrapper so horizontal nudge never fights facing flip.
         this._nudgeEl = document.createElement('div');
@@ -179,15 +398,24 @@ export class PetSprite {
         this._flip.style.transformOrigin = '50% 50%';
         this._flipScaleX = 1;
 
-        this.element.appendChild(this._shiverEl);
+        this.element.appendChild(this._pulseEl);
+        this._pulseEl.appendChild(this._shiverEl);
         this._shiverEl.appendChild(this._rig);
-        this._rig.appendChild(this._nudgeEl);
+        this._rig.appendChild(this._lookEl);
+        this._lookEl.appendChild(this._nudgeEl);
         this._nudgeEl.appendChild(this._flip);
+
+        // Floating live agent activity badge above the pet.
+        this._activityBadgeEl = document.createElement('div');
+        this._activityBadgeEl.className = 'ai-pet-activity-badge is-hidden';
+        this._activityBadgeEl.style.pointerEvents = 'none';
+        this._activityBadgeEl.setAttribute('aria-hidden', 'true');
+        this.element.appendChild(this._activityBadgeEl);
 
         const makeLayer = (frame, opacity, zIndex) => {
             const img = document.createElement('img');
             img.className = 'ai-pet-layer';
-            img.src = this._urls[frame];
+            img.src = this._urls[frame] ?? '';
             img.alt = '';
             img.draggable = false;
             img.decoding = 'async';
@@ -201,23 +429,57 @@ export class PetSprite {
         this._bodyBase.el.style.transformOrigin = '50% 50%';
         this._bodyOverlay.el.style.transformOrigin = '50% 50%';
 
-        this._parts = new Map();
-        for (const name of parts) {
-            const joint = joints?.[name];
-            if (!joint || ![joint.pivotX, joint.pivotY].every(
-                value => Number.isFinite(value) && value >= 0 && value <= 1))
-                throw new Error(`Invalid rig pivot for ${id}/${name}`);
-            const isFrontAhoge = name === 'ahoge';
-            const el = makeLayer(name, 0, isFrontAhoge ? 4 : 1);
-            el.style.transformOrigin = `${joint.pivotX * 100}% ${joint.pivotY * 100}%`;
-            this._parts.set(name, el);
-            if (!isFrontAhoge)
-                this._flip.appendChild(el);
+        if (!this._isSvgCompanion) {
+            const idleParts = Object.keys(this._character.parts);
+            const parts = [...idleParts, ...idleParts.map(name => `low_${name}`)];
+            for (const name of parts) {
+                const joint = joints?.[name];
+                if (!joint || ![joint.pivotX, joint.pivotY].every(
+                    value => Number.isFinite(value) && value >= 0 && value <= 1))
+                    throw new Error(`Invalid rig pivot for ${id}/${name}`);
+                const isFrontAhoge = name === 'ahoge';
+                const el = makeLayer(name, 0, isFrontAhoge ? 4 : 1);
+                el.style.transformOrigin = `${joint.pivotX * 100}% ${joint.pivotY * 100}%`;
+                this._parts.set(name, el);
+                if (!isFrontAhoge)
+                    this._flip.appendChild(el);
+            }
         }
 
         this._flip.appendChild(this._bodyBase.el);
         this._flip.appendChild(this._bodyOverlay.el);
-        this._flip.appendChild(this._parts.get('ahoge'));
+        const frontAhoge = this._parts.get('ahoge');
+        if (frontAhoge)
+            this._flip.appendChild(frontAhoge);
+
+        // Optional wearable head accessory layer inside _flip so it breathes, hops, tilts, flips, and dances with the pet.
+        this._accessoryId = null;
+        this._accessoryEl = null;
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+            try {
+                const accEl = document.createElement('img');
+                accEl.className = 'ai-pet-accessory';
+                accEl.alt = '';
+                accEl.draggable = false;
+                accEl.decoding = 'async';
+                accEl.setAttribute?.('aria-hidden', 'true');
+                if (accEl.style) {
+                    accEl.style.position = 'absolute';
+                    accEl.style.inset = '0';
+                    accEl.style.width = '100%';
+                    accEl.style.height = '100%';
+                    accEl.style.objectFit = 'contain';
+                    accEl.style.pointerEvents = 'none';
+                    accEl.style.zIndex = '8';
+                    accEl.style.display = 'none';
+                }
+                accEl.classList?.add?.('is-hidden');
+                this._flip.appendChild(accEl);
+                this._accessoryEl = accEl;
+            } catch {
+                this._accessoryEl = null;
+            }
+        }
 
         this._timers = new Map();
         this._anims = new Map();
@@ -229,8 +491,76 @@ export class PetSprite {
         this._visible = true;
         this._line = 0;
         this._stride = 0;
+        this._activityState = 'idle';
+        this._activityDetail = '';
+        this._lookOffset = {x: 0, y: 0};
 
+        this._applySkinStyling();
         this._applyTransform();
+        if (accessory)
+            this.setAccessory(accessory);
+    }
+
+    _rebuildSvgUrls(themeColors = {}) {
+        const moodCache = new Map();
+        const getUrl = mood => {
+            if (!moodCache.has(mood))
+                moodCache.set(mood, buildCompanionSvgDataUrl(this.id, mood, themeColors));
+            return moodCache.get(mood);
+        };
+        const urls = {};
+        for (const [frame, svgMood] of Object.entries(SVG_FRAME_TO_MOOD))
+            urls[frame] = getUrl(svgMood);
+        this._urls = urls;
+    }
+
+    _applySkinStyling() {
+        const theme = this._skin?.theme ?? {};
+        const accent = theme.accentColor ?? this._meta?.accent ?? '';
+        const rawSpriteFilter = this._character?.spriteFilter ?? theme.spriteFilter ?? '';
+        const rawGlowFilter = this._character?.glowFilter ?? theme.glowFilter ?? '';
+        const spritePart = rawSpriteFilter && rawSpriteFilter !== 'none' ? rawSpriteFilter : '';
+        const glowPart = rawGlowFilter && rawGlowFilter !== 'none' ? rawGlowFilter : '';
+        const combinedFilter = [spritePart, glowPart].filter(Boolean).join(' ');
+
+        setCssVar(this.element, '--pet-sprite-filter', combinedFilter || 'none');
+        setCssVar(this.element, '--pet-glow-filter', glowPart);
+        setCssVar(this.element, '--pet-aura-color', theme.auraColor ?? '');
+        setCssVar(this.element, '--pet-accent-color', accent);
+
+        if (this._flip?.style) {
+            this._flip.style.filter = combinedFilter;
+            this._flip.style.imageRendering = this._character?.pixelated ? 'pixelated' : '';
+        }
+        if (this.element.dataset)
+            this.element.dataset.skin = this._skin?.id ?? 'classic';
+    }
+
+    applySkin(skinManifest, locale = this._locale) {
+        this._skin = skinManifest ?? null;
+        this._locale = resolveLocale(locale ?? this._locale);
+        this._character = mergeSkinCharacter(this.id, this._skin, this._locale);
+        this._applySkinStyling();
+
+        if (this._isSvgCompanion) {
+            this._rebuildSvgUrls(this._skin?.theme);
+            if (this._bodyBase && this._urls[this._bodyBase.frame])
+                this._bodyBase.el.src = this._urls[this._bodyBase.frame];
+            if (this._bodyOverlay && this._urls[this._bodyOverlay.frame])
+                this._bodyOverlay.el.src = this._urls[this._bodyOverlay.frame];
+        }
+
+        if (this._activityState !== 'idle')
+            this._renderActivityBadge();
+
+        if (this._visible && !this._action && !this._walking) {
+            this._moveRig();
+            this._moveParts(this._mood, false);
+        }
+    }
+
+    setLocale(locale) {
+        this.applySkin(this._skin, locale);
     }
 
     get mood() {
@@ -247,6 +577,101 @@ export class PetSprite {
 
     get visible() {
         return this._visible;
+    }
+
+    get activity() {
+        return {state: this._activityState, detail: this._activityDetail};
+    }
+
+    get accessory() {
+        return this._accessoryId;
+    }
+
+    setAccessory(accessoryId) {
+        const normalized = typeof accessoryId === 'string'
+            ? accessoryId.trim().toLowerCase()
+            : '';
+        const url = normalized && normalized !== 'none'
+            ? buildAccessorySvgDataUrl(normalized)
+            : null;
+
+        if (!url) {
+            this._accessoryId = null;
+            if (this._accessoryEl) {
+                this._accessoryEl.src = '';
+                if (this._accessoryEl.style)
+                    this._accessoryEl.style.display = 'none';
+                this._accessoryEl.classList?.add?.('is-hidden');
+                if (this._accessoryEl.dataset)
+                    this._accessoryEl.dataset.accessory = '';
+            }
+            if (this.element?.dataset)
+                this.element.dataset.accessory = '';
+            return null;
+        }
+
+        this._accessoryId = normalized;
+        if (this._accessoryEl) {
+            this._accessoryEl.src = url;
+            if (this._accessoryEl.style)
+                this._accessoryEl.style.display = 'block';
+            this._accessoryEl.classList?.remove?.('is-hidden');
+            if (this._accessoryEl.dataset)
+                this._accessoryEl.dataset.accessory = normalized;
+        }
+        if (this.element?.dataset)
+            this.element.dataset.accessory = normalized;
+        return normalized;
+    }
+
+    lookAtOffset(dx = 0, dy = 0) {
+        if (!this._visible || !this._lookEl)
+            return;
+        const nx = Number.isFinite(Number(dx)) ? Number(dx) : 0;
+        const ny = Number.isFinite(Number(dy)) ? Number(dy) : 0;
+
+        if (Math.abs(nx) < 1 && Math.abs(ny) < 1) {
+            this._lookOffset = {x: 0, y: 0};
+            this._easeTransform('look', this._lookEl, 'translate3d(0px, 0px, 0px) rotate(0deg)', 140, EASE_OUT_QUAD);
+            return;
+        }
+
+        // Never fight active drag, reactions, dancing, or walking animations.
+        if (this._action || this._dancing || this._walking)
+            return;
+
+        this._lookOffset = {x: nx, y: ny};
+        const dist = Math.hypot(nx, ny);
+        const ux = nx / Math.max(dist, 1);
+        const uy = ny / Math.max(dist, 1);
+        const strength = Math.min(1, dist / 220);
+
+        const tilt = Math.round(Math.max(-7, Math.min(7, ux * 6.5 * strength)) * 100) / 100;
+        const leanX = Math.round(ux * 3.5 * strength * 10) / 10;
+        const leanY = Math.round(uy * 2.2 * strength * 10) / 10;
+
+        this._easeTransform(
+            'look',
+            this._lookEl,
+            `translate3d(${leanX}px, ${leanY}px, 0px) rotate(${tilt}deg)`,
+            110,
+            EASE_OUT_QUAD,
+        );
+
+        if (Math.abs(nx) >= 24) {
+            const targetDir = nx > 0 ? 1 : -1;
+            if (targetDir !== this._direction)
+                this._direction = targetDir;
+            if (!this._flies)
+                this._setFlipScale(-this._direction);
+        }
+    }
+
+    _resetLook() {
+        this._lookOffset = {x: 0, y: 0};
+        this._cancelAnim('look');
+        if (this._lookEl?.style)
+            this._lookEl.style.transform = 'translate3d(0px, 0px, 0px) rotate(0deg)';
     }
 
     getPosition() {
@@ -279,6 +704,84 @@ export class PetSprite {
         this._size = size;
         this.element.style.width = `${size}px`;
         this.element.style.height = `${size}px`;
+    }
+
+    setActivity(state, detail = '') {
+        const normalized = typeof state === 'string' && state.trim()
+            ? state.trim().toLowerCase()
+            : 'idle';
+        const nextDetail = typeof detail === 'string' ? detail.trim() : '';
+
+        this._cancelTimer('activityClear');
+        this._activityState = normalized;
+        this._activityDetail = normalized === 'idle' ? '' : nextDetail;
+
+        const isWorking = ACTIVITY_WORKING_STATES.has(normalized);
+        const isApproval = normalized === 'waiting_approval';
+        const isCompleted = normalized === 'completed';
+        const isError = normalized === 'error';
+
+        this.element.classList.toggle('is-activity-working', isWorking);
+        this.element.classList.toggle('is-activity-approval', isApproval);
+        this.element.classList.toggle('is-activity-completed', isCompleted);
+        this.element.classList.toggle('is-activity-error', isError);
+        if (this.element.dataset)
+            this.element.dataset.activity = normalized === 'idle' ? '' : normalized;
+
+        this._renderActivityBadge();
+        this._updateActivityPulse(isWorking, isApproval);
+
+        if (this._isSvgCompanion && this._visible && !this._action && !this._walking)
+            this._showBody(this._restBodyFrame(), true);
+
+        if (isCompleted) {
+            this._after('activityClear', COMPLETED_BADGE_MS, () => {
+                if (this._activityState === 'completed')
+                    this.setActivity('idle', '');
+            });
+        }
+    }
+
+    _renderActivityBadge() {
+        const badges = ACTIVITY_BADGES[this._locale] ?? ACTIVITY_BADGES['zh-CN'];
+        const label = badges[this._activityState] ?? '';
+        this._activityBadgeEl.textContent = label;
+        this._activityBadgeEl.classList.toggle('is-hidden', !label);
+        this._activityBadgeEl.classList.toggle('is-working', ACTIVITY_WORKING_STATES.has(this._activityState));
+        this._activityBadgeEl.classList.toggle('is-approval', this._activityState === 'waiting_approval');
+        this._activityBadgeEl.classList.toggle('is-completed', this._activityState === 'completed');
+        this._activityBadgeEl.classList.toggle('is-error', this._activityState === 'error');
+        if (this._activityBadgeEl.dataset) {
+            this._activityBadgeEl.dataset.state = this._activityState;
+            this._activityBadgeEl.dataset.detail = this._activityDetail;
+        }
+    }
+
+    _updateActivityPulse(isWorking, isApproval) {
+        if (!this._visible || (!isWorking && !isApproval)) {
+            this._cancelAnim('activityPulse');
+            this._pulseEl.style.transform = rigTransform(REST);
+            return;
+        }
+        const lift = isApproval ? -3.5 : -2;
+        const scale = isApproval ? 1.045 : 1.028;
+        const duration = isApproval ? 420 : 760;
+        this._loopTransform(
+            'activityPulse',
+            this._pulseEl,
+            rigTransform(REST),
+            rigTransform({scaleX: scale, scaleY: scale, ty: lift}),
+            duration,
+        );
+    }
+
+    _restBodyFrame() {
+        if (this._isSvgCompanion &&
+            ACTIVITY_WORKING_STATES.has(this._activityState) &&
+            (this._mood === 'idle' || this._mood === 'low')) {
+            return 'body_working';
+        }
+        return BODY_FRAMES[this._mood] ?? 'body_idle';
     }
 
     setFacing(direction) {
@@ -319,6 +822,7 @@ export class PetSprite {
         const starting = !this._walking;
         this._walking = true;
         this._slow = slow;
+        this._resetLook();
         if (this._flies)
             this._fly();
         else if (starting)
@@ -434,6 +938,10 @@ export class PetSprite {
         this.element.classList.toggle('is-hidden', !visible);
         if (visible) {
             this._resumeMood(false);
+            this._updateActivityPulse(
+                ACTIVITY_WORKING_STATES.has(this._activityState),
+                this._activityState === 'waiting_approval',
+            );
             return;
         }
 
@@ -443,6 +951,8 @@ export class PetSprite {
         this.element.classList.remove('is-dragging');
         this._cancelAllAnims();
         this._setFlipScale(1);
+        this._pulseEl.style.transform = rigTransform(REST);
+        this._resetLook();
         this._nudgeEl.style.transform = 'translate3d(0px, 0px, 0px)';
         this._shiverEl.style.transform = 'translate3d(0px, 0px, 0px)';
         this._rig.style.transform = rigTransform(REST);
@@ -455,7 +965,8 @@ export class PetSprite {
         const {quota, lines} = this._character;
         const index = this._line;
         this._line = (index + 1) % (lines.length + 1);
-        return index === 0 ? quota[this._mood](remaining) : lines[index - 1];
+        const quotaFn = quota[this._mood] ?? quota.idle;
+        return index === 0 ? quotaFn(remaining) : lines[index - 1];
     }
 
     setDragging(active) {
@@ -476,8 +987,9 @@ export class PetSprite {
     setReaction(kind, durationMs, inward = this._character.inward) {
         if (!this._visible)
             return;
-        const motion = kind === 'celebrate' ? 'happy' : kind;
-        const frame = motion === 'nod' ? BODY_FRAMES[this._mood] : `body_${motion}`;
+        const normalizedKind = typeof kind === 'string' ? kind.trim().toLowerCase() : '';
+        const motion = REACTION_NORMALIZE_MAP[normalizedKind] ?? 'nod';
+        const frame = motion === 'nod' ? this._restBodyFrame() : `body_${motion}`;
         this._startAction(motion, frame);
         if (motion === 'happy') {
             this._hop({
@@ -554,7 +1066,7 @@ export class PetSprite {
     land() {
         if (!this._visible)
             return;
-        this._startAction('land', BODY_FRAMES[this._mood]);
+        this._startAction('land', this._restBodyFrame());
         this._hop({
             squash: [1.06, 0.94],
             stretch: [0.99, 1.025],
@@ -568,6 +1080,7 @@ export class PetSprite {
     _startAction(motion, frame) {
         this._clearMoodTimers();
         this._resetWalking();
+        this._resetLook();
         this._action = motion;
         this._cancelAnim('rig');
         this._cancelAnim('shiver');
@@ -666,6 +1179,8 @@ export class PetSprite {
     }
 
     _moveParts(motion, animate = true) {
+        if (!this._parts.size)
+            return;
         const excited = ['happy', 'drag', 'jealous'].includes(motion);
         const flustered = motion === 'fluster';
         const flying = motion === 'flight';
@@ -693,7 +1208,10 @@ export class PetSprite {
 
             const name = lowPart ? frame.slice(4) : frame;
             if (lowPart && !flying) {
-                const {angle, halfCycle} = LOW_PARTS[name];
+                const lowSpec = LOW_PARTS[name];
+                if (!lowSpec)
+                    continue;
+                const {angle, halfCycle} = lowSpec;
                 const amplitude = flustered ? angle * 1.35 : angle;
                 this._loopTransform(
                     trKey,
@@ -705,8 +1223,10 @@ export class PetSprite {
                 continue;
             }
 
-            const {angle, halfCycle, excitedAngle, excitedHalfCycle, wing} =
-                flying ? FLIGHT_PARTS[name] : this._character.parts[name];
+            const spec = flying ? FLIGHT_PARTS[name] : this._character.parts[name];
+            if (!spec)
+                continue;
+            const {angle, halfCycle, excitedAngle, excitedHalfCycle, wing} = spec;
             const glide = flying && this._slow;
             const amplitude = glide ? angle * 0.65 : excited ? excitedAngle : angle;
             const protest = motion === 'jealous';
@@ -776,7 +1296,7 @@ export class PetSprite {
         const wasFlying = this._walking && this._flies;
         this._action = null;
         this.element.classList.remove('is-dragging');
-        this._showBody(BODY_FRAMES[this._mood], animate);
+        this._showBody(this._restBodyFrame(), animate);
         this._moveParts(this._mood, animate);
         this._resetWalking();
 
@@ -811,7 +1331,7 @@ export class PetSprite {
                 this._showBody('body_low_fluster', false);
                 this._moveParts('fluster');
             } else {
-                this._showBody(low ? 'body_low' : 'body_idle', false);
+                this._showBody(this._walking ? (low ? 'body_low' : 'body_idle') : this._restBodyFrame(), false);
                 if (low && !this._walking && !this._timers.has('fluster'))
                     this._fluster();
             }
@@ -832,7 +1352,7 @@ export class PetSprite {
         this._scheduleFluster();
         this._after('flusterEnd', randomDelay(1350, 1500), () => {
             if (!this._timers.has('blinkEnd')) {
-                this._showBody('body_low');
+                this._showBody(this._restBodyFrame());
                 this._moveParts('low');
             }
         });
@@ -957,7 +1477,7 @@ export class PetSprite {
 
     _clearMoodTimers() {
         for (const name of [...this._timers.keys()]) {
-            if (name !== 'nudge')
+            if (name !== 'nudge' && name !== 'activityClear')
                 this._cancelTimer(name);
         }
     }
@@ -977,7 +1497,80 @@ export class PetSprite {
         }, duration));
     }
 
+    setDancing(active) {
+        const next = Boolean(active);
+        if (this._dancing === next)
+            return;
+        this._dancing = next;
+        this.element.classList?.toggle?.('is-dancing', next);
+        if (!this._visible)
+            return;
+        if (next) {
+            this._startAction('happy', 'body_happy');
+            this._runAnim(
+                'rig',
+                this._rig,
+                [
+                    { transform: 'translate3d(0px, 0px, 0px) rotate(-6deg) scale(1.04, 0.96)' },
+                    { transform: 'translate3d(0px, -10px, 0px) rotate(0deg) scale(0.97, 1.07)' },
+                    { transform: 'translate3d(0px, 0px, 0px) rotate(6deg) scale(1.04, 0.96)' },
+                    { transform: 'translate3d(0px, -10px, 0px) rotate(0deg) scale(0.97, 1.07)' },
+                ],
+                { duration: 920, easing: EASE_IN_OUT_SINE, iterations: Infinity },
+            );
+            this.spawnParticle('🎵');
+        } else {
+            this._resumeMood();
+        }
+    }
+
+    get dancing() {
+        return Boolean(this._dancing);
+    }
+
+    beatBounce() {
+        if (!this._visible || !this._rig)
+            return;
+        this._runAnim(
+            'rig',
+            this._rig,
+            [
+                { transform: 'translate3d(0px, 0px, 0px) scale(1.07, 0.92)' },
+                { transform: 'translate3d(0px, -6px, 0px) scale(0.97, 1.05)' },
+                { transform: 'translate3d(0px, 0px, 0px) scale(1, 1)' },
+            ],
+            { duration: 150, easing: EASE_OUT_QUAD },
+            () => {
+                if (this._visible && !this._action && !this._walking && !this._dancing)
+                    this._moveRig();
+            },
+        );
+    }
+
+    spawnParticle(symbol = '💕') {
+        if (typeof document === 'undefined' || !this.element || typeof document.createElement !== 'function')
+            return;
+        try {
+            const p = document.createElement('span');
+            p.className = 'ai-pet-particle';
+            p.textContent = String(symbol);
+            const offset = Math.round((Math.random() - 0.5) * 44);
+            p.style.left = `calc(50% + ${offset}px)`;
+            this.element.appendChild(p);
+            setTimeout(() => {
+                try {
+                    p.remove?.();
+                } catch {
+                    // Ignore stub removal errors.
+                }
+            }, 950);
+        } catch {
+            // Ignore in minimal DOM stubs.
+        }
+    }
+
     destroy() {
+        this._dancing = false;
         this.setVisible(false);
         this.element.remove();
         this._preloaded.length = 0;

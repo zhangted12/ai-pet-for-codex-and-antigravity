@@ -20,7 +20,7 @@ const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function collectFiles(dir, predicate, out = []) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === 'dist')
+        if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'packages')
             continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory())

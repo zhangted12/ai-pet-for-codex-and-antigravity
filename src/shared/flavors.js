@@ -1,3 +1,5 @@
+import { ALL_PROVIDER_IDS } from './constants.js';
+
 /**
  * Flavor definitions for the 3 Windows desktop pet editions:
  * - gpt:    Codex (Dragon) only
@@ -68,4 +70,31 @@ export function resolveFlavor(input) {
         return FLAVORS[input.id];
 
     throw new Error(`Invalid flavor: ${String(input)}. Expected one of: ${FLAVOR_IDS.join(', ')}`);
+}
+
+/**
+ * Determine active provider IDs from an edition flavor and optional user-enabled provider list.
+ * If `enabledProviders` is a non-empty array with valid provider IDs, returns those deduplicated
+ * valid IDs in order; otherwise returns `flavor.providers`.
+ */
+export function getActiveProviderIds(flavor, enabledProviders = null) {
+    const resolved = (flavor && typeof flavor === 'object' && Array.isArray(flavor.providers))
+        ? flavor
+        : resolveFlavor(flavor);
+
+    if (Array.isArray(enabledProviders) && enabledProviders.length > 0) {
+        const seen = new Set();
+        const filtered = [];
+        for (const id of enabledProviders) {
+            if (typeof id === 'string' && ALL_PROVIDER_IDS.includes(id) && !seen.has(id)) {
+                seen.add(id);
+                filtered.push(id);
+            }
+        }
+        if (filtered.length > 0) {
+            return filtered;
+        }
+    }
+
+    return [...resolved.providers];
 }

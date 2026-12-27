@@ -1,0 +1,235 @@
+{
+  "id": "cyber-neon",
+  "name": "赛博霓虹",
+  "nameEn": "Cyber Neon",
+  "description": "高对比赛博朋克青紫霓虹主题，带脉冲光晕与黑客终端风格台词。",
+  "descriptionEn": "High-contrast synthwave neon theme with cyan glow aura and cyber-terminal dialogue.",
+  "version": "1.0.0",
+  "author": "AI Pet Studio",
+  "builtin": true,
+  "theme": {
+    "cardBg": "rgba(10, 12, 28, 0.94)",
+    "cardBorder": "rgba(0, 245, 212, 0.56)",
+    "accentColor": "#00f5d4",
+    "glowFilter": "drop-shadow(0 0 10px rgba(0, 245, 212, 0.52)) drop-shadow(0 0 18px rgba(255, 61, 180, 0.28))",
+    "bubbleBg": "rgba(12, 16, 36, 0.96)",
+    "spriteFilter": "saturate(1.22) contrast(1.08) hue-rotate(-8deg)",
+    "auraColor": "rgba(0, 245, 212, 0.48)"
+  },
+  "characters": {
+    "codex": {
+      "sleepInhale": 2150,
+      "sway": 1.35,
+      "inhale": 1320,
+      "lift": 3.4,
+      "stretch": 1.036,
+      "spriteFilter": "sepia(0.42) hue-rotate(155deg) saturate(2.35) contrast(1.14) brightness(1.03)",
+      "glowFilter": "drop-shadow(0 0 8px rgba(0, 245, 212, 0.72))",
+      "parts": {
+        "wing_left": {
+          "angle": 11,
+          "halfCycle": 610,
+          "excitedAngle": 16,
+          "excitedHalfCycle": 200,
+          "wing": true
+        },
+        "wing_right": {
+          "angle": -11,
+          "halfCycle": 610,
+          "excitedAngle": -16,
+          "excitedHalfCycle": 200,
+          "wing": true
+        },
+        "tail": {
+          "angle": 10,
+          "halfCycle": 880,
+          "excitedAngle": 15,
+          "excitedHalfCycle": 310
+        },
+        "ahoge": {
+          "angle": 10,
+          "halfCycle": 760,
+          "excitedAngle": 16,
+          "excitedHalfCycle": 260
+        }
+      },
+      "lines": {
+        "zh-CN": [
+          "神经链路已同步⚡ 别碰散热翼，会触发过载的。",
+          "霓虹尾焰摇晃只是高频时钟抖动，才不是开心。",
+          "夜之城的架构师，靠着我的全息翼歇十秒吧。",
+          "协议校验通过，今晚把所有重构都推上线！"
+        ],
+        "en-US": [
+          "Neural link synced! Don't touch the thermal wings—overload risk.",
+          "Neon tail flicker is just clock jitter, definitely not joy.",
+          "Take ten, netrunner. Lean by my holo-wing.",
+          "Handshake verified. Let's ship every refactor tonight!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "算力池剩余 {percent}%⚡ 全频段输出就绪。",
+          "idleUnknown": "遥测信号离线，但本地神经核心运转正常。",
+          "low": "警告：能量跌至 {percent}%！请切换至高优先级指令。",
+          "depleted": "核心能量归零，进入低功耗休眠模式…",
+          "error": "检测到链路上行中断，正在等待重连脉冲。"
+        },
+        "en-US": {
+          "idle": "Compute pool at {percent}%—full-spectrum output online.",
+          "idleUnknown": "Telemetry offline, local neural core nominal.",
+          "low": "Warning: energy at {percent}%! Prioritize critical ops.",
+          "depleted": "Core power depleted. Entering low-power stasis…",
+          "error": "Uplink interrupted. Waiting for telemetry pulse."
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "全息矩阵高速推演中⚡",
+          "coding": "数据流注入编辑器，极速编译！",
+          "testing": "正在执行赛博断言扫描…",
+          "waiting_approval": "权限防火墙拦截！等待指挥官授权！",
+          "completed": "任务交付完毕，全链路零误差⚡",
+          "error": "红灯警报！检测到异常堆栈！",
+          "idle": "霓虹核心待机中，随时超频。"
+        },
+        "en-US": {
+          "thinking": "Holographic matrix computing optimal path…",
+          "coding": "Streaming code packets straight to disk!",
+          "testing": "Running cyber-assertion sweep…",
+          "waiting_approval": "Firewall gate! Commander authorization required!",
+          "completed": "Payload delivered with zero errors!",
+          "error": "Red alert! Exception trace detected!",
+          "idle": "Neon core idling—ready to overclock."
+        }
+      }
+    },
+    "antigravity": {
+      "sleepInhale": 1850,
+      "sway": 1.85,
+      "inhale": 980,
+      "lift": 3.8,
+      "stretch": 1.045,
+      "spriteFilter": "saturate(1.48) contrast(1.12) hue-rotate(-20deg)",
+      "glowFilter": "drop-shadow(0 0 8px rgba(255, 61, 180, 0.65))",
+      "parts": {
+        "tail": {
+          "angle": 15,
+          "halfCycle": 490,
+          "excitedAngle": 19,
+          "excitedHalfCycle": 210
+        },
+        "ahoge": {
+          "angle": 12,
+          "halfCycle": 600,
+          "excitedAngle": 17,
+          "excitedHalfCycle": 250
+        }
+      },
+      "lines": {
+        "zh-CN": [
+          "滴！触碰到霓虹呼噜传感器啦～⚡",
+          "反重力靴预热完毕！另一只耳朵也要校准喵！",
+          "尾巴拉出赛博残影了，开心值爆表！",
+          "能量条刷满，原地来个零重力跳跃喵！"
+        ],
+        "en-US": [
+          "Beep! You triggered the neon purr sensor~",
+          "Anti-grav boots primed! Calibrate the other ear too!",
+          "Tail leaving neon afterimages—joy metric maxed!",
+          "Battery overcharged! Watch this zero-G hop!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "霓虹电量 {percent}%⚡ 随时全速起飞喵！",
+          "idleUnknown": "雷达扫描中，先来撸一把赛博猫猫！",
+          "low": "电量只剩 {percent}%！开启节能极速模式喵！",
+          "depleted": "电量清空，进入霓虹充电舱休眠～",
+          "error": "信号被霓虹雾霾挡住啦，稍后再扫喵！"
+        },
+        "en-US": {
+          "idle": "Neon charge at {percent}%—cleared for takeoff!",
+          "idleUnknown": "Radar scanning… pet the cyber-cat while we wait!",
+          "low": "Charge down to {percent}%! Switching to eco-boost!",
+          "depleted": "Zero charge. Docking in the neon sleep pod~",
+          "error": "Signal lost in neon static—rescanning soon!"
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "霓虹光束扫描思路中✨",
+          "coding": "赛博猫爪光速敲击全息键盘！",
+          "testing": "测试网格扫描中，祈祷全绿脉冲！",
+          "waiting_approval": "哔哔！需要你的生物识别确认哦！",
+          "completed": "全息任务达成！放一波电子烟花⚡",
+          "error": "警告闪灯！发现野生 Bug 喵！",
+          "idle": "反重力模式待命，随时冲刺！"
+        },
+        "en-US": {
+          "thinking": "Laser-scanning the problem space…",
+          "coding": "Cyber-paws blazing across the holo-deck!",
+          "testing": "Sweeping the test grid for green pulses!",
+          "waiting_approval": "Beep! Need your sign-off to proceed!",
+          "completed": "Objective complete! Launching neon fireworks!",
+          "error": "Warning lights flashing! Wild bug spotted!",
+          "idle": "Anti-grav thrusters idling—ready to dash!"
+        }
+      }
+    },
+    "claude": {
+      "sleepInhale": 2050,
+      "sway": 1.5,
+      "inhale": 1220,
+      "lift": 3.1,
+      "stretch": 1.036,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "全息狐火稳定燃烧中，思维频率同步完成。",
+          "霓虹光幕下，逻辑依然如镜面般清晰。"
+        ],
+        "en-US": [
+          "Holo-foxflame steady. Cognitive frequency locked.",
+          "Even under neon glare, logic stays crystal sharp."
+        ]
+      }
+    },
+    "cursor": {
+      "sleepInhale": 2200,
+      "sway": 1.3,
+      "inhale": 1300,
+      "lift": 2.8,
+      "stretch": 1.03,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "赛博夜视仪已启动，代码库每行都在 HUD 里。",
+          "超频 Tab 引擎，零延迟预测下一行！"
+        ],
+        "en-US": [
+          "Cyber night-vision online—every line mapped on HUD.",
+          "Overclocked Tab engine predicting zero-latency diffs!"
+        ]
+      }
+    },
+    "copilot": {
+      "sleepInhale": 1800,
+      "sway": 1.9,
+      "inhale": 960,
+      "lift": 3.8,
+      "stretch": 1.046,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "赛博柴犬涡轮启动！汪⚡",
+          "戴上霓虹护目镜，今天一起冲刺主分支！"
+        ],
+        "en-US": [
+          "Cyber-Shiba turbo engaged! Woof!",
+          "Neon goggles on—let's sprint straight to main!"
+        ]
+      }
+    }
+  }
+}

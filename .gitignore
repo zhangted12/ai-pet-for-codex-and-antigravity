@@ -10,6 +10,8 @@ dist/
 out/
 release/
 *.log
+flavor.json
+.electron-builder-*.json
 
 # OS / Editor
 .DS_Store

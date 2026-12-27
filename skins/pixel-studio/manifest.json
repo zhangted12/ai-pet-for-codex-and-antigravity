@@ -1,0 +1,237 @@
+{
+  "id": "pixel-studio",
+  "name": "像素工坊",
+  "nameEn": "Pixel Studio",
+  "description": "复古 8-bit 像素游戏工作室风格，琥珀暖金边框与街机手感动作。",
+  "descriptionEn": "Retro 8-bit game studio palette with warm amber frames and snappy arcade motion.",
+  "version": "1.0.0",
+  "author": "AI Pet Studio",
+  "builtin": true,
+  "theme": {
+    "cardBg": "rgba(26, 22, 20, 0.95)",
+    "cardBorder": "rgba(255, 203, 107, 0.64)",
+    "accentColor": "#ffcb6b",
+    "glowFilter": "drop-shadow(2px 2px 0 rgba(12, 10, 8, 0.85)) drop-shadow(0 0 6px rgba(255, 203, 107, 0.25))",
+    "bubbleBg": "rgba(32, 27, 24, 0.96)",
+    "spriteFilter": "contrast(1.12) saturate(1.10)",
+    "auraColor": "rgba(255, 203, 107, 0.42)"
+  },
+  "characters": {
+    "codex": {
+      "sleepInhale": 2300,
+      "sway": 1.4,
+      "inhale": 1400,
+      "lift": 3.2,
+      "stretch": 1.032,
+      "pixelated": true,
+      "spriteFilter": "sepia(0.48) saturate(1.85) contrast(1.2) brightness(1.02)",
+      "glowFilter": "drop-shadow(0 0 7px rgba(255, 203, 107, 0.72))",
+      "parts": {
+        "wing_left": {
+          "angle": 10,
+          "halfCycle": 650,
+          "excitedAngle": 15,
+          "excitedHalfCycle": 215,
+          "wing": true
+        },
+        "wing_right": {
+          "angle": -10,
+          "halfCycle": 650,
+          "excitedAngle": -15,
+          "excitedHalfCycle": 215,
+          "wing": true
+        },
+        "tail": {
+          "angle": 9,
+          "halfCycle": 920,
+          "excitedAngle": 14,
+          "excitedHalfCycle": 320
+        },
+        "ahoge": {
+          "angle": 9,
+          "halfCycle": 800,
+          "excitedAngle": 15,
+          "excitedHalfCycle": 270
+        }
+      },
+      "lines": {
+        "zh-CN": [
+          "叮！获得『龙之庇护』Buff，别乱戳我翅膀像素点！",
+          "像素帧率稳定 60 FPS，尾巴晃动只是待机动画！",
+          "打完这波 Boss 级 Bug，就去篝火旁存个档吧。",
+          "像素工坊开工！今天也能打出 S 级评价！"
+        ],
+        "en-US": [
+          "Ding! Dragon Buff acquired—hands off my wing sprites!",
+          "Locked at 60 FPS! That tail wag is just my idle frame!",
+          "Beat this boss-level bug, then let's save at the campfire.",
+          "Pixel Studio open! Aiming for an S-rank build today!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "MP 槽剩余 {percent}%！技能随时可放！",
+          "idleUnknown": "MP 数值读取中，先热身一局吧！",
+          "low": "MP 仅剩 {percent}%！留着放大招别乱耗！",
+          "depleted": "MP 见底啦！去旅店睡一觉回蓝吧～",
+          "error": "卡带有点松动，读取额度失败了！"
+        },
+        "en-US": {
+          "idle": "MP gauge at {percent}%! Ready to cast!",
+          "idleUnknown": "Reading MP bar… warm up on the title screen!",
+          "low": "MP down to {percent}%! Save it for the ultimate skill!",
+          "depleted": "Out of MP! Resting at the inn to recover~",
+          "error": "Cartridge glitch—couldn't read quota data!"
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "翻阅像素攻略本，规划路线中…",
+          "coding": "噼里啪啦！正在锻造新代码装备！",
+          "testing": "进入试炼关卡，验证测试通关！",
+          "waiting_approval": "弹出对话框！按 A 键确认继续！",
+          "completed": "STAGE CLEAR！任务完美通关✨",
+          "error": "GAME OVER 预警！快查看报错日志！",
+          "idle": "PRESS START，随时开启新关卡！"
+        },
+        "en-US": {
+          "thinking": "Checking the strategy guide for the best route…",
+          "coding": "Clack-clack! Forging fresh code gear!",
+          "testing": "Entering the test dungeon—let's clear it!",
+          "waiting_approval": "Dialog prompt! Press A to confirm!",
+          "completed": "STAGE CLEAR! Flawless run!",
+          "error": "HP critical! Check the error log!",
+          "idle": "PRESS START for the next quest!"
+        }
+      }
+    },
+    "antigravity": {
+      "sleepInhale": 1950,
+      "sway": 1.8,
+      "inhale": 1020,
+      "lift": 3.6,
+      "stretch": 1.042,
+      "pixelated": true,
+      "spriteFilter": "sepia(0.32) hue-rotate(-22deg) saturate(1.55) contrast(1.18)",
+      "glowFilter": "drop-shadow(0 0 7px rgba(255, 180, 90, 0.65))",
+      "parts": {
+        "tail": {
+          "angle": 14,
+          "halfCycle": 520,
+          "excitedAngle": 18,
+          "excitedHalfCycle": 220
+        },
+        "ahoge": {
+          "angle": 11,
+          "halfCycle": 640,
+          "excitedAngle": 16,
+          "excitedHalfCycle": 260
+        }
+      },
+      "lines": {
+        "zh-CN": [
+          "叮咚！触发隐藏彩蛋，猫猫心情 +100！",
+          "连击摸头成功！COMBO x3 喵！",
+          "8-bit 音乐响起来啦，尾巴跟着节拍摇～",
+          "吃到小鱼干道具，跳得更高了喵！"
+        ],
+        "en-US": [
+          "Chime! Secret easter egg unlocked: Mood +100!",
+          "Headpat combo x3! Keep it going!",
+          "Chiptune beat dropped—my tail's synced to the tempo~",
+          "Picked up a pixel fish treat—jump boost active!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "活力槽还有 {percent}%！冲刺关卡吧喵！",
+          "idleUnknown": "正在加载存档，先来摸摸猫猫！",
+          "low": "体力只剩 {percent}%！血条变红啦喵！",
+          "depleted": "体力耗尽！存档点打个小盹～",
+          "error": "信号掉帧啦，重新连接像素频道喵！"
+        },
+        "en-US": {
+          "idle": "Stamina bar at {percent}%! Let's speedrun this!",
+          "idleUnknown": "Loading save file—pet the cat meanwhile!",
+          "low": "Only {percent}% HP left! Bar's blinking!",
+          "depleted": "Out of stamina! Napping at the save point~",
+          "error": "Dropped a frame—reconnecting to quota!"
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "像素气泡冒出来啦，正在构思攻略～",
+          "coding": "街机手速敲代码，连招不断喵！",
+          "testing": "正在校验通关条件，祈祷全绿！",
+          "waiting_approval": "叮！有个选项框等你确认喵！",
+          "completed": "任务通关！获得金色星星一颗★",
+          "error": "哎呀踩到陷阱啦，快来看看报错！",
+          "idle": "待机动画播放中，随时出发！"
+        },
+        "en-US": {
+          "thinking": "Pixel thought bubble popped up—planning moves…",
+          "coding": "Arcade-speed keystrokes—combo rising!",
+          "testing": "Checking victory conditions on the test suite!",
+          "waiting_approval": "Ding! Menu prompt waiting for your pick!",
+          "completed": "Quest cleared! Earned a gold star!",
+          "error": "Oops, stepped on a spike trap! Check the error!",
+          "idle": "Playing idle animation—ready to roll!"
+        }
+      }
+    },
+    "claude": {
+      "sleepInhale": 2200,
+      "sway": 1.4,
+      "inhale": 1300,
+      "lift": 2.9,
+      "stretch": 1.032,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "复古像素风也很雅致呢，一起写一段干净的脚本吧。",
+          "工坊炉火正暖，慢慢打磨每一行代码。"
+        ],
+        "en-US": [
+          "Retro pixel charm suits us—let's craft clean scripts.",
+          "The studio hearth is warm. Polishing every line."
+        ]
+      }
+    },
+    "cursor": {
+      "sleepInhale": 2400,
+      "sway": 1.2,
+      "inhale": 1400,
+      "lift": 2.5,
+      "stretch": 1.028,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "小地图已解锁！整个代码迷宫一览无余。",
+          "8-bit 鸮灵帮你盯紧每一处 Diff！"
+        ],
+        "en-US": [
+          "Minimap unlocked! The whole code dungeon is mapped.",
+          "8-bit Owl watching every single diff for you!"
+        ]
+      }
+    },
+    "copilot": {
+      "sleepInhale": 1900,
+      "sway": 1.8,
+      "inhale": 1000,
+      "lift": 3.5,
+      "stretch": 1.042,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "像素柴犬登场！收集 100 枚金币不如写出 0 Bug 代码！",
+          "2P 玩家已加入联机，一起通关今天的需求！"
+        ],
+        "en-US": [
+          "Pixel Shiba joins the party! Zero bugs beat 100 coins!",
+          "Player 2 connected—let's co-op today's sprint!"
+        ]
+      }
+    }
+  }
+}

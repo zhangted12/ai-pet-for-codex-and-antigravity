@@ -1,0 +1,10 @@
+[Unit]
+Description=Check AI Pet reset announcements every five minutes
+
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=5min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,7 +1,8 @@
 import { spawn as nodeSpawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
+import { buildSpawnSpec, killProcessTree, resolveBinary } from './processUtils.js';
 import { makeProvider, makeWindow } from './storage.js';
+
+export { buildSpawnSpec, killProcessTree, resolveBinary };
 
 export const ID = 'codex';
 export const LABEL = 'Codex';
@@ -9,7 +10,7 @@ export const RPC_TIMEOUT_MS = 12_000;
 
 const MAX_RESET_EPOCH = 253402300799;
 const SEVENTY_TWO_HOURS = 72 * 3600;
-const WINDOWS_DEFAULT_EXTS = ['.exe', '.cmd', '.bat', '.com'];
+const MAX_STDERR_BYTES = 4096;
 
 export class RpcError extends Error {
     constructor(message) {
@@ -20,103 +21,6 @@ export class RpcError extends Error {
 
 function isPlainObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isFile(filePath) {
-    try {
-        return fs.statSync(filePath).isFile();
-    } catch {
-        return false;
-    }
-}
-
-function quoteCmdToken(token) {
-    const str = String(token);
-    if (str === '')
-        return '""';
-    return `"${str.replace(/"/g, '""')}"`;
-}
-
-/**
- * Resolve a CLI binary path safely on Windows (searching .exe/.cmd/.bat in PATH)
- * or return the binary name as-is on POSIX platforms.
- */
-export function resolveBinary(binary, { platform = process.platform, env = process.env } = {}) {
-    if (platform !== 'win32')
-        return binary;
-
-    const rawPathext = (env.PATHEXT || env.pathext || '.COM;.EXE;.BAT;.CMD')
-        .split(';')
-        .map(ext => ext.trim().toLowerCase())
-        .filter(Boolean);
-    const exts = [];
-    for (const ext of [...WINDOWS_DEFAULT_EXTS, ...rawPathext]) {
-        if (!exts.includes(ext))
-            exts.push(ext);
-    }
-
-    const hasPathSep = binary.includes('\\') || binary.includes('/') || /^[a-zA-Z]:/.test(binary);
-    const parsedExt = path.win32.extname(binary).toLowerCase();
-
-    if (hasPathSep) {
-        if (!parsedExt) {
-            for (const ext of exts) {
-                const candidate = binary + ext;
-                if (isFile(candidate))
-                    return candidate;
-            }
-        }
-        if (isFile(binary))
-            return binary;
-        return null;
-    }
-
-    const pathVar = env.PATH || env.Path || env.path || '';
-    const dirs = pathVar
-        .split(';')
-        .map(entry => entry.trim().replace(/^"(.*)"$/, '$1'))
-        .filter(Boolean);
-
-    for (const dir of dirs) {
-        if (parsedExt) {
-            const direct = path.win32.join(dir, binary);
-            if (isFile(direct))
-                return direct;
-        }
-        for (const ext of exts) {
-            const candidate = path.win32.join(dir, binary + ext);
-            if (isFile(candidate))
-                return candidate;
-        }
-    }
-    return null;
-}
-
-/**
- * Build a Windows-safe spawn specification (handles .cmd/.bat via cmd.exe /d /s /c
- * with windowsHide: true so no console window flashes).
- */
-export function buildSpawnSpec(resolvedBinary, args, { platform = process.platform, env = process.env } = {}) {
-    if (platform === 'win32' && /\.(?:cmd|bat)$/i.test(resolvedBinary)) {
-        const comspec = env.ComSpec || env.COMSPEC || 'cmd.exe';
-        const commandLine = `"${[resolvedBinary, ...args].map(quoteCmdToken).join(' ')}"`;
-        return {
-            command: comspec,
-            args: ['/d', '/s', '/c', commandLine],
-            options: {
-                windowsHide: true,
-                windowsVerbatimArguments: true,
-            },
-        };
-    }
-
-    return {
-        command: resolvedBinary,
-        args,
-        options: {
-            windowsHide: true,
-        },
-    };
 }
 
 /**
@@ -180,8 +84,11 @@ export function normalizeSnapshot(snapshot) {
 
     const windows = [];
     for (const [id, label] of [['primary', 'Primary'], ['secondary', 'Secondary']]) {
-        if (!Object.hasOwn(snapshot, id))
+        if (!Object.hasOwn(snapshot, id)) {
+            if (id === 'secondary')
+                continue;
             throw new Error(`missing ${id} window`);
+        }
         const raw = snapshot[id];
         if (raw === null)
             continue;
@@ -370,7 +277,7 @@ function waitForSpawn(child) {
     });
 }
 
-async function stopProcess(child, platform = process.platform) {
+async function stopProcess(child, platform = process.platform, spawnFn = nodeSpawn) {
     if (!child || (child.pid === undefined && child.exitCode === null && child.signalCode === null))
         return;
 
@@ -383,23 +290,7 @@ async function stopProcess(child, platform = process.platform) {
     if (await waitForExit(child, 500))
         return;
 
-    try {
-        child.kill();
-    } catch {
-        return;
-    }
-
-    if (await waitForExit(child, 1000))
-        return;
-
-    if (platform !== 'win32') {
-        try {
-            child.kill('SIGKILL');
-        } catch {
-            // Process already exited.
-        }
-        await waitForExit(child, 1000);
-    }
+    await killProcessTree(child, { platform, spawnFn });
 }
 
 async function queryRateLimits(child, timeoutMs) {
@@ -428,7 +319,10 @@ async function queryRateLimits(child, timeoutMs) {
 export async function collect(options = {}) {
     const env = options.env ?? process.env;
     const platform = options.platform ?? process.platform;
-    const binary = options.binary ?? env.CODEX_BIN ?? 'codex';
+    const customPath = typeof options.customPath === 'string' && options.customPath.trim()
+        ? options.customPath.trim()
+        : null;
+    const binary = customPath ?? options.binary ?? env.CODEX_BIN ?? 'codex';
     const timeoutMs = options.timeoutMs ?? RPC_TIMEOUT_MS;
     const nowSec = options.nowSec ?? Math.floor(Date.now() / 1000);
     const spawnFn = options.spawn ?? nodeSpawn;
@@ -438,11 +332,12 @@ export async function collect(options = {}) {
         : `codex CLI not found at CODEX_BIN=${binary}`;
 
     let result;
+    let stderrSnippet = '';
     try {
         if (typeof options.rpcClient === 'function') {
             result = await options.rpcClient();
         } else {
-            const resolved = resolveBinary(binary, { platform, env });
+            const resolved = resolveBinary(binary, { platform, env, customPath });
             if (!resolved)
                 return makeProvider(ID, LABEL, 'unavailable', notFoundMessage);
 
@@ -452,12 +347,16 @@ export async function collect(options = {}) {
                 env,
                 stdio: ['pipe', 'pipe', 'pipe'],
             });
-            child.stderr?.resume();
+            child.stderr?.setEncoding?.('utf8');
+            child.stderr?.on?.('data', chunk => {
+                if (stderrSnippet.length < MAX_STDERR_BYTES)
+                    stderrSnippet += String(chunk).slice(0, MAX_STDERR_BYTES - stderrSnippet.length);
+            });
 
             try {
                 result = await queryRateLimits(child, timeoutMs);
             } finally {
-                await stopProcess(child, platform);
+                await stopProcess(child, platform, spawnFn);
             }
         }
 
@@ -470,6 +369,7 @@ export async function collect(options = {}) {
     } catch (error) {
         if (error && error.code === 'ENOENT')
             return makeProvider(ID, LABEL, 'unavailable', notFoundMessage);
-        return makeProvider(ID, LABEL, 'error', `Codex app-server: ${error?.message ?? String(error)}`);
+        const stderrNote = stderrSnippet.trim() ? ` (${stderrSnippet.trim().slice(0, 240)})` : '';
+        return makeProvider(ID, LABEL, 'error', `Codex app-server: ${error?.message ?? String(error)}${stderrNote}`);
     }
 }

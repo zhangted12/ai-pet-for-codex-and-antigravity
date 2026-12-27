@@ -5,8 +5,7 @@ import { generateIcons } from './generate-icons.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WINDOWS_DIR = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(WINDOWS_DIR, '..');
-const DEFAULT_SOURCE_DIR = path.join(REPO_ROOT, 'extension', 'ai-pet@local', 'assets');
+const DEFAULT_SOURCE_DIR = path.join(WINDOWS_DIR, 'packages', 'linux-gnome', 'extension', 'ai-pet@local', 'assets');
 const DEFAULT_TARGET_DIR = path.join(WINDOWS_DIR, 'assets');
 const PET_DIRS = ['codex', 'antigravity'];
 

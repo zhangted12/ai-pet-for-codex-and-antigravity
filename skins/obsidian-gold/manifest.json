@@ -1,0 +1,59 @@
+{
+  "id": "obsidian-gold",
+  "name": "黑曜鎏金",
+  "nameEn": "Obsidian Gold",
+  "description": "高贵暗夜黑曜与星辉鎏金轮廓，冷峻典雅且自带金色光环。",
+  "descriptionEn": "Regal obsidian midnight tones accented by gilded gold rim-lighting.",
+  "version": "1.0.0",
+  "author": "AI Pet Studio",
+  "builtin": true,
+  "theme": {
+    "cardBg": "rgba(16, 15, 22, 0.96)",
+    "cardBorder": "rgba(246, 196, 83, 0.56)",
+    "accentColor": "#f6c453",
+    "glowFilter": "drop-shadow(0 0 9px rgba(246, 196, 83, 0.65)) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.72))",
+    "bubbleBg": "rgba(22, 20, 30, 0.96)",
+    "spriteFilter": "brightness(0.84) contrast(1.26) sepia(0.42) hue-rotate(8deg) saturate(1.55)",
+    "auraColor": "rgba(246, 196, 83, 0.45)"
+  },
+  "characters": {
+    "codex": {
+      "sleepInhale": 2500,
+      "sway": 0.95,
+      "inhale": 1620,
+      "lift": 2.4,
+      "stretch": 1.024,
+      "spriteFilter": "brightness(0.83) contrast(1.28) sepia(0.48) hue-rotate(8deg) saturate(1.65)",
+      "glowFilter": "drop-shadow(0 0 8px rgba(246, 196, 83, 0.78))",
+      "lines": {
+        "zh-CN": [
+          "黑曜与鎏金才配得上本龙的威严✨",
+          "暗夜星辉已点亮，今晚的代码由我守护。"
+        ],
+        "en-US": [
+          "Obsidian and gold—truly worthy of dragon royalty ✨",
+          "Midnight starlight is lit. Your code is under my guard."
+        ]
+      }
+    },
+    "antigravity": {
+      "sleepInhale": 2100,
+      "sway": 1.45,
+      "inhale": 1180,
+      "lift": 3,
+      "stretch": 1.034,
+      "spriteFilter": "brightness(0.86) contrast(1.24) hue-rotate(24deg) saturate(1.38)",
+      "glowFilter": "drop-shadow(0 0 8px rgba(246, 196, 83, 0.72))",
+      "lines": {
+        "zh-CN": [
+          "变身星夜鎏金小黑猫啦，帅不帅喵✨",
+          "暗夜寻宝模式开启，代码里藏着什么好东西？"
+        ],
+        "en-US": [
+          "Transformed into a gilded midnight kitty—cool, right? ✨",
+          "Night treasure-hunt mode on! What gems are in your code?"
+        ]
+      }
+    }
+  }
+}

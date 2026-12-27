@@ -1,0 +1,60 @@
+{
+  "id": "sakura-dream",
+  "name": "樱花幻梦",
+  "nameEn": "Sakura Dream",
+  "description": "柔美樱花粉霞与绯樱光晕主题，龙娘与猫娘都能切换成春日和风幻彩。",
+  "descriptionEn": "Soft cherry-blossom rose aura and dreamy spring palette tailored for each companion.",
+  "version": "1.0.0",
+  "author": "AI Pet Studio",
+  "builtin": true,
+  "theme": {
+    "cardBg": "rgba(34, 20, 34, 0.94)",
+    "cardBorder": "rgba(255, 168, 205, 0.56)",
+    "accentColor": "#ff9ec7",
+    "glowFilter": "drop-shadow(0 0 10px rgba(255, 158, 199, 0.62)) drop-shadow(0 0 18px rgba(255, 209, 227, 0.35))",
+    "bubbleBg": "rgba(42, 24, 42, 0.95)",
+    "spriteFilter": "sepia(0.36) hue-rotate(292deg) saturate(2.1) brightness(1.04)",
+    "auraColor": "rgba(255, 158, 199, 0.48)"
+  },
+  "characters": {
+    "codex": {
+      "sleepInhale": 2400,
+      "sway": 1.15,
+      "inhale": 1500,
+      "lift": 2.8,
+      "stretch": 1.028,
+      "spriteFilter": "sepia(0.4) hue-rotate(292deg) saturate(2.25) brightness(1.04)",
+      "glowFilter": "drop-shadow(0 0 8px rgba(255, 158, 199, 0.75))",
+      "lines": {
+        "zh-CN": [
+          "樱花瓣落到角上了……才不是专门为你换的新装！",
+          "春风好暖，靠着我的樱色龙翼小憩片刻吧🌸",
+          "哼，粉色龙娘偶尔也很不错吧？"
+        ],
+        "en-US": [
+          "A sakura petal landed on my horn… I totally did not dress up for you!",
+          "Warm spring breeze—rest by my blossom wings for a moment 🌸"
+        ]
+      }
+    },
+    "antigravity": {
+      "sleepInhale": 2050,
+      "sway": 1.6,
+      "inhale": 1120,
+      "lift": 3.3,
+      "stretch": 1.038,
+      "spriteFilter": "hue-rotate(48deg) saturate(1.38) brightness(1.06)",
+      "glowFilter": "drop-shadow(0 0 8px rgba(255, 158, 199, 0.72))",
+      "lines": {
+        "zh-CN": [
+          "喵呜～樱花味的小猫来给你加油啦🌸",
+          "尾巴沾满花瓣啦，快帮猫猫顺毛！"
+        ],
+        "en-US": [
+          "Meow~ Sakura kitten reporting in to cheer you on 🌸",
+          "My tail is covered in petals—brush them off for me!"
+        ]
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import { spawn as nodeSpawn } from 'node:child_process';
-import { buildSpawnSpec, resolveBinary } from './codex.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildSpawnSpec, killProcessTree, resolveBinary } from './processUtils.js';
 import { makeProvider, makeWindow } from './storage.js';
 
 export const ID = 'antigravity';
@@ -87,21 +89,7 @@ function runCommand(spec, { env, timeoutMs, spawnFn, platform }) {
 
         const timer = setTimeout(() => {
             timedOut = true;
-            try {
-                child.kill();
-            } catch {
-                // Ignore if already exited.
-            }
-            if (platform !== 'win32') {
-                const hardKill = setTimeout(() => {
-                    try {
-                        child.kill('SIGKILL');
-                    } catch {
-                        // Ignore.
-                    }
-                }, 500);
-                hardKill.unref?.();
-            }
+            void killProcessTree(child, { platform, spawnFn });
         }, timeoutMs);
         timer.unref?.();
 
@@ -142,13 +130,121 @@ function runCommand(spec, { env, timeoutMs, spawnFn, platform }) {
     });
 }
 
+function parseResetEpoch(rawResetTime) {
+    if (typeof rawResetTime !== 'string')
+        return null;
+    const trimmed = rawResetTime.trim();
+    if (!trimmed || !TZ_SUFFIX_RE.test(trimmed))
+        return null;
+    const parsedMs = Date.parse(trimmed);
+    return Number.isFinite(parsedMs) ? Math.trunc(parsedMs / 1000) : null;
+}
+
 /**
- * Collect Antigravity quota via `agy usage --json`.
+ * Normalize quota_groups from local Antigravity Tools cache (~/.antigravity_tools/accounts/<id>.json).
+ * Strictly reads ONLY non-secret quota display fields (quota_groups, subscription_tier, last_updated).
+ */
+export function normalizeAntigravityToolsQuota(quota) {
+    if (!isPlainObject(quota) || !Array.isArray(quota.quota_groups) || !quota.quota_groups.length)
+        return null;
+
+    const windows = [];
+    for (const group of quota.quota_groups) {
+        if (!isPlainObject(group) || !Array.isArray(group.buckets))
+            continue;
+        const groupName = typeof group.display_name === 'string' && group.display_name.trim()
+            ? group.display_name.trim()
+            : 'Antigravity';
+        const isGeminiGroup = /^gemini\b/i.test(groupName);
+        const isClaudeGroup = /claude/i.test(groupName);
+
+        // Sort 5h before weekly so 5h always renders first like Antigravity Tools
+        const sortedBuckets = [...group.buckets].sort((a, b) => {
+            const rank = w => (w === '5h' ? 0 : w === 'weekly' ? 1 : 2);
+            return rank(a?.window) - rank(b?.window);
+        });
+
+        for (const bucket of sortedBuckets) {
+            if (!isPlainObject(bucket))
+                continue;
+            const period = typeof bucket.window === 'string' ? bucket.window.trim().toLowerCase() : '';
+            const id = typeof bucket.bucket_id === 'string' && bucket.bucket_id.trim()
+                ? bucket.bucket_id.trim()
+                : `${groupName}-${period || windows.length}`;
+
+            let remaining = null;
+            let used = null;
+            if (typeof bucket.remaining_fraction === 'number' && Number.isFinite(bucket.remaining_fraction)) {
+                const clamped = Math.max(0, Math.min(1, bucket.remaining_fraction));
+                remaining = Math.round(clamped * 100 * 10000) / 10000;
+                used = Math.round((100 - remaining) * 10000) / 10000;
+            }
+
+            const resetsAt = parseResetEpoch(bucket.reset_time);
+            const duration = Object.hasOwn(DURATION_MINUTES, period) ? DURATION_MINUTES[period] : null;
+            const periodLabel = period === '5h' ? '5H' : period === 'weekly' ? '周配额' : (bucket.display_name || period);
+            const prefix = isGeminiGroup ? 'Gemini' : isClaudeGroup ? 'Claude' : groupName;
+
+            windows.push(makeWindow(id, `${prefix} ${periodLabel}`, used, remaining, duration, resetsAt));
+        }
+    }
+
+    if (!windows.length)
+        return null;
+
+    const planType = typeof quota.subscription_tier === 'string' && quota.subscription_tier.trim()
+        ? quota.subscription_tier.trim()
+        : null;
+    const updatedAt = Number.isSafeInteger(quota.last_updated) && quota.last_updated > 0
+        ? new Date(quota.last_updated * 1000).toISOString()
+        : undefined;
+
+    return { windows, planType, updatedAt };
+}
+
+/**
+ * Fallback reader for Antigravity Tools local quota cache when `agy` CLI is absent.
+ * Respects isolated test envs (requires USERPROFILE or HOME in env unless explicit toolsDir passed).
+ */
+export function readAntigravityToolsCache({ env = process.env, toolsDir = null } = {}) {
+    const home = (typeof env?.USERPROFILE === 'string' && env.USERPROFILE.trim())
+        || (typeof env?.HOME === 'string' && env.HOME.trim())
+        || '';
+    const baseDir = toolsDir || (home ? path.join(home, '.antigravity_tools') : '');
+    if (!baseDir)
+        return null;
+
+    try {
+        const indexPath = path.join(baseDir, 'accounts.json');
+        if (!fs.existsSync(indexPath))
+            return null;
+        const indexData = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+        const accountId = (typeof indexData?.current_account_id === 'string' && indexData.current_account_id.trim())
+            || (Array.isArray(indexData?.accounts) && typeof indexData.accounts[0]?.id === 'string' ? indexData.accounts[0].id : '');
+        if (!accountId || /[/\\]|\.\./.test(accountId))
+            return null;
+
+        const accountPath = path.join(baseDir, 'accounts', `${accountId}.json`);
+        if (!fs.existsSync(accountPath))
+            return null;
+        const accountData = JSON.parse(fs.readFileSync(accountPath, 'utf8'));
+        return normalizeAntigravityToolsQuota(accountData?.quota);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Collect Antigravity quota via `agy usage --json`, falling back to local
+ * Antigravity Tools quota cache (~/.antigravity_tools) if `agy` CLI is not installed.
  */
 export async function collect(options = {}) {
     const env = options.env ?? process.env;
     const platform = options.platform ?? process.platform;
-    const binary = options.binary ?? env.AGY_BIN ?? 'agy';
+    const customPath = typeof options.customPath === 'string' && options.customPath.trim()
+        ? options.customPath.trim()
+        : null;
+    const binary = customPath ?? options.binary ?? env.AGY_BIN ?? 'agy';
     const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
     const spawnFn = options.spawn ?? nodeSpawn;
 
@@ -161,9 +257,18 @@ export async function collect(options = {}) {
         if (typeof options.fetchPayload === 'function') {
             payload = await options.fetchPayload();
         } else {
-            const resolved = resolveBinary(binary, { platform, env });
-            if (!resolved)
+            const resolved = resolveBinary(binary, { platform, env, customPath });
+            if (!resolved) {
+                const cached = readAntigravityToolsCache({ env, toolsDir: options.toolsDir ?? null });
+                if (cached) {
+                    return makeProvider(ID, LABEL, 'ok', null, {
+                        planType: cached.planType,
+                        windows: cached.windows,
+                        ...(cached.updatedAt ? { updatedAt: cached.updatedAt } : {}),
+                    });
+                }
                 return makeProvider(ID, LABEL, 'unavailable', notFoundMessage);
+            }
 
             const spec = buildSpawnSpec(resolved, ['usage', '--json'], { platform, env });
             const { code, stdout, stderr } = await runCommand(spec, { env, timeoutMs, spawnFn, platform });
@@ -177,8 +282,17 @@ export async function collect(options = {}) {
         const windows = normalizePayload(payload);
         return makeProvider(ID, LABEL, 'ok', null, { windows });
     } catch (error) {
-        if (error && error.code === 'ENOENT')
+        if (error && error.code === 'ENOENT') {
+            const cached = readAntigravityToolsCache({ env, toolsDir: options.toolsDir ?? null });
+            if (cached) {
+                return makeProvider(ID, LABEL, 'ok', null, {
+                    planType: cached.planType,
+                    windows: cached.windows,
+                    ...(cached.updatedAt ? { updatedAt: cached.updatedAt } : {}),
+                });
+            }
             return makeProvider(ID, LABEL, 'unavailable', notFoundMessage);
+        }
         if (error && error.code === 'ETIMEDOUT')
             return makeProvider(ID, LABEL, 'error', `agy usage --json timed out after ${Math.round(timeoutMs / 1000)}s`);
         return makeProvider(ID, LABEL, 'error', `agy usage --json: ${error?.message ?? String(error)}`);

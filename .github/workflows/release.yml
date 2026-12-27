@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag (e.g. v1.1.0) to publish a GitHub Release'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows Flavors & Publish Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        shell: bash
+        run: npm ci || npm install
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Verify monorepo assets sync
+        run: node scripts/sync-monorepo.js
+
+      - name: Build all Windows flavors (gpt, gemini, both)
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: npm run build:all
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-pet-windows-dist
+          path: |
+            dist/gpt/*.exe
+            dist/gpt/*.blockmap
+            dist/gpt/*.yml
+            dist/gemini/*.exe
+            dist/gemini/*.blockmap
+            dist/gemini/*.yml
+            dist/both/*.exe
+            dist/both/*.blockmap
+            dist/both/*.yml
+          if-no-files-found: warn
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            dist/gpt/*.exe
+            dist/gpt/*.blockmap
+            dist/gemini/*.exe
+            dist/gemini/*.blockmap
+            dist/both/*.exe
+            dist/both/*.blockmap

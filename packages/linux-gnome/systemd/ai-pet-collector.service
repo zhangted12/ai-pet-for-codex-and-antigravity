@@ -1,0 +1,13 @@
+[Unit]
+Description=AI Pet quota collector
+
+[Service]
+Type=simple
+WorkingDirectory=@WORKSPACE@
+@COLLECTOR_ENV@
+ExecStart=@PYTHON@ -B -m collector --interval 60
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

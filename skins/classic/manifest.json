@@ -1,0 +1,356 @@
+{
+  "id": "classic",
+  "name": "经典学院",
+  "nameEn": "Classic Cozy",
+  "description": "柔和温暖的经典桌宠配色与经典台词，保留原汁原味的陪伴体验。",
+  "descriptionEn": "Warm, cozy default palette and classic companion dialogue for everyday coding.",
+  "version": "1.0.0",
+  "author": "AI Pet Studio",
+  "builtin": true,
+  "theme": {
+    "cardBg": "rgba(22, 20, 34, 0.92)",
+    "cardBorder": "rgba(195, 185, 245, 0.34)",
+    "accentColor": "#c3b9f5",
+    "glowFilter": "drop-shadow(0 6px 14px rgba(24, 18, 44, 0.42))",
+    "bubbleBg": "rgba(28, 25, 42, 0.94)",
+    "spriteFilter": "none",
+    "auraColor": "rgba(195, 185, 245, 0.30)"
+  },
+  "characters": {
+    "codex": {
+      "sleepInhale": 2450,
+      "sway": 1,
+      "inhale": 1600,
+      "lift": 2.5,
+      "stretch": 1.025,
+      "inward": 1,
+      "parts": {
+        "wing_left": {
+          "angle": 8,
+          "halfCycle": 725,
+          "excitedAngle": 13,
+          "excitedHalfCycle": 235,
+          "wing": true
+        },
+        "wing_right": {
+          "angle": -8,
+          "halfCycle": 725,
+          "excitedAngle": -13,
+          "excitedHalfCycle": 235,
+          "wing": true
+        },
+        "tail": {
+          "angle": 7,
+          "halfCycle": 1050,
+          "excitedAngle": 12,
+          "excitedHalfCycle": 360
+        },
+        "ahoge": {
+          "angle": 8,
+          "halfCycle": 900,
+          "excitedAngle": 13,
+          "excitedHalfCycle": 305
+        }
+      },
+      "lines": {
+        "zh-CN": [
+          "咳……就准你再摸一下。翅膀可不许碰。",
+          "尾巴摇了？只是这儿风有点大。",
+          "辛苦了，靠着我的翅膀歇一会儿吧。",
+          "发饰歪了吗？那就麻烦你帮我扶一下。"
+        ],
+        "en-US": [
+          "Ahem… just one more pat. Hands off the wings.",
+          "My tail wagged? Must just be a draft in here.",
+          "Good work today. Lean against my wing and rest a bit.",
+          "Is my hair ornament crooked? Help me straighten it."
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "五小时额度还剩 {percent}%。慢慢来，我陪你。",
+          "idleUnknown": "暂时查不到五小时额度。慢慢来，我陪你。",
+          "low": "只剩 {percent}% 了。先把额度留给要紧事，好吗？",
+          "depleted": "额度用完了。趁重置前，陪我歇一会儿吧。",
+          "error": "唔，暂时查不到额度。等有消息了再告诉你。"
+        },
+        "en-US": {
+          "idle": "{percent}% left on your 5h window. Take it steady, I'm here.",
+          "idleUnknown": "Can't read 5h quota right now. Take it steady, I'm here.",
+          "low": "Only {percent}% left. Save the rest for what matters most, okay?",
+          "depleted": "Quota's empty. Rest with me until it resets.",
+          "error": "Hmm, couldn't fetch quota right now. I'll tell you once it's back."
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "哼，本龙正在推演方案，别打断我思考🔥",
+          "coding": "龙火全开，正在帮你敲代码！",
+          "testing": "正在跑测试，祈祷一片全绿吧🐉",
+          "waiting_approval": "喂！有个操作等你拍板确认呢！",
+          "completed": "搞定了！这点活对本龙来说小菜一碟✨",
+          "error": "唔……撞到报错了，快过来一起看看！",
+          "idle": "待命中，有难啃的活尽管丢过来。"
+        },
+        "en-US": {
+          "thinking": "Hmph, plotting out the architecture—don't rush me!",
+          "coding": "Dragon fire at full output—writing code now!",
+          "testing": "Running tests… fingers crossed for all green!",
+          "waiting_approval": "Hey! An action is waiting for your approval!",
+          "completed": "All done! Barely broke a sweat.",
+          "error": "Tch… hit an error. Come take a look with me!",
+          "idle": "Standing by. Toss me the tricky tasks anytime."
+        }
+      }
+    },
+    "antigravity": {
+      "sleepInhale": 2100,
+      "sway": 1.5,
+      "inhale": 1150,
+      "lift": 3,
+      "stretch": 1.035,
+      "inward": -1,
+      "parts": {
+        "tail": {
+          "angle": 12,
+          "halfCycle": 575,
+          "excitedAngle": 15,
+          "excitedHalfCycle": 245
+        },
+        "ahoge": {
+          "angle": 9,
+          "halfCycle": 700,
+          "excitedAngle": 14,
+          "excitedHalfCycle": 290
+        }
+      },
+      "lines": {
+        "zh-CN": [
+          "摸到开关了！呼噜呼噜～",
+          "这边这边！另一只耳朵也要！",
+          "尾巴摇得太快？那是开心过载啦！",
+          "刚充满摸摸能量！看我原地蹦一下！"
+        ],
+        "en-US": [
+          "You found the purr switch! Purrrr~",
+          "Right here! Don't forget the other ear!",
+          "Tail wagging too fast? That's happiness overload!",
+          "Headpat battery at 100%! Watch me bounce!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "五小时额度还有 {percent}%！尾巴已经摇起来啦！",
+          "idleUnknown": "暂时查不到五小时额度，来摸摸我的尾巴吧！",
+          "low": "喵呜，只剩 {percent}%！咱们挑最重要的做！",
+          "depleted": "额度见底啦！等它重置的工夫，来陪我打个盹吧～",
+          "error": "咦，额度藏哪儿了？我的雷达没扫到喵！"
+        },
+        "en-US": {
+          "idle": "{percent}% left in the 5h window! My tail's already wagging!",
+          "idleUnknown": "Can't see 5h quota yet—pet my tail while we wait!",
+          "low": "Meow, only {percent}% left! Let's focus on top priorities!",
+          "depleted": "Quota hit zero! Nap with me until it refreshes~",
+          "error": "Huh, where did the quota hide? My radar missed it!"
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "喵呜，正在转动猫猫小脑瓜思考中✨",
+          "coding": "哒哒哒～猫爪飞速敲代码中🐾",
+          "testing": "正在检查测试结果，希望能全通过喵！",
+          "waiting_approval": "主人主人！这里需要你点一下确认哦！",
+          "completed": "好耶！任务顺利完成啦，快夸夸猫猫✨",
+          "error": "呜哇，冒出个报错，主人快救场喵！",
+          "idle": "猫猫准备就绪，随时可以开工喵～"
+        },
+        "en-US": {
+          "thinking": "Meow~ putting my cat brain to work!",
+          "coding": "Tap-tap-tap! Paws flying across the keyboard!",
+          "testing": "Running the test suite—hoping for shiny green checks!",
+          "waiting_approval": "Hey! Need your quick approval right here!",
+          "completed": "Yay! Task finished—headpats please!",
+          "error": "Eek, an error popped up! Help me check it!",
+          "idle": "All charged up and ready to help~"
+        }
+      }
+    },
+    "claude": {
+      "sleepInhale": 2300,
+      "sway": 1.3,
+      "inhale": 1400,
+      "lift": 2.6,
+      "stretch": 1.03,
+      "inward": 1,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "狐尾蓬松吗？顺毛梳理的话会更舒服哦～",
+          "思考越深入，灵感越清澈。慢慢来就好。",
+          "茶泡好了，要不要一起梳理一下架构？",
+          "轻轻拍一下就好，狐耳可是很敏感的。"
+        ],
+        "en-US": [
+          "Fluffy tail, right? Gentle brushes work best~",
+          "Deep thought brings clear code. No need to rush.",
+          "Tea's ready—want to review the architecture together?",
+          "Easy on the fox ears, they're super sensitive!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "Claude 额度还剩 {percent}%，今天也很从容呢。",
+          "idleUnknown": "Claude 伴侣在线中，随时为你效劳。",
+          "low": "只剩 {percent}% 额度啦，记得精挑细选关键任务哦。",
+          "depleted": "额度已耗尽，先合眼小憩片刻吧。",
+          "error": "暂时连不上 Claude 额度服务，稍后再试试看。"
+        },
+        "en-US": {
+          "idle": "Claude quota is at {percent}%. Smooth sailing today.",
+          "idleUnknown": "Claude Fox is online and ready whenever you are.",
+          "low": "Down to {percent}%. Let's spend it on the highest-value steps.",
+          "depleted": "Quota's all used up. Time for a peaceful fox nap.",
+          "error": "Couldn't reach Claude quota right now—let's retry soon."
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "狐娘正在细细推敲上下文与边界条件…",
+          "coding": "笔走龙蛇，正在精心编写实现代码✨",
+          "testing": "正在验证测试用例，确保万无一失。",
+          "waiting_approval": "请主人确认这一步工具调用哦～",
+          "completed": "任务圆满完成，代码干净利落！",
+          "error": "遇到一点小意外，我来帮你定位根因。",
+          "idle": "静候差遣，随时开启下一轮对话。"
+        },
+        "en-US": {
+          "thinking": "Carefully reasoning through edge cases…",
+          "coding": "Crafting clean code with care!",
+          "testing": "Verifying every test case to be sure.",
+          "waiting_approval": "Waiting on your approval to proceed~",
+          "completed": "Finished cleanly! Ready for your review.",
+          "error": "Hit a snag—let's trace the root cause together.",
+          "idle": "Standing by for our next session."
+        }
+      }
+    },
+    "cursor": {
+      "sleepInhale": 2500,
+      "sway": 1.1,
+      "inhale": 1500,
+      "lift": 2.2,
+      "stretch": 1.022,
+      "inward": -1,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "咕咕～全仓库索引尽在鸮灵眼中！",
+          "深夜写代码也没关系，夜猫子鸮灵陪你值班。",
+          "Tab 键按顺手了吗？补全节奏刚好！",
+          "轻轻挠下巴的话，我会更精神哦。"
+        ],
+        "en-US": [
+          "Hoot~ The whole codebase index is crystal clear!",
+          "Late-night coding? This night owl's right on watch.",
+          "Tab completions flowing smoothly today!",
+          "A gentle chin scratch keeps my focus sharp."
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "Cursor 额度还有 {percent}%，夜视雷达全开！",
+          "idleUnknown": "Cursor 鸮灵已就位，随时响应补全。",
+          "low": "Cursor 剩余 {percent}%，注意控制重型请求哦。",
+          "depleted": "Cursor 额度见底了，栖木上打个盹先。",
+          "error": "Cursor 状态读取失败，检查下本地会话吧。"
+        },
+        "en-US": {
+          "idle": "Cursor quota at {percent}%—night-vision radar online!",
+          "idleUnknown": "Cursor Owl is perched and ready to assist.",
+          "low": "Only {percent}% left on Cursor. Pace heavy requests.",
+          "depleted": "Cursor quota depleted. Resting on my perch for now.",
+          "error": "Couldn't read Cursor usage—check your local session."
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "鸮灵正在扫描全项目上下文…",
+          "coding": "精准定位编辑点，正在应用修改！",
+          "testing": "正在执行校验与测试检查…",
+          "waiting_approval": "有一处更改等待你确认应用！",
+          "completed": "变更已全部就位，咕咕！",
+          "error": "检测到错误信号，已为你标出位置。",
+          "idle": "静静守望编辑器中。"
+        },
+        "en-US": {
+          "thinking": "Scanning project context with owl vision…",
+          "coding": "Pinpointing edits and applying changes!",
+          "testing": "Running checks and verification…",
+          "waiting_approval": "A proposed change is awaiting your approval!",
+          "completed": "All edits landed cleanly—hoot!",
+          "error": "Spotted an error—highlighting it for you.",
+          "idle": "Keeping quiet watch over your editor."
+        }
+      }
+    },
+    "copilot": {
+      "sleepInhale": 2000,
+      "sway": 1.6,
+      "inhale": 1100,
+      "lift": 3.2,
+      "stretch": 1.038,
+      "inward": 1,
+      "parts": {},
+      "lines": {
+        "zh-CN": [
+          "汪！副驾驶柴犬随时听候调遣！",
+          "摇尾巴加速中，今天也要写超棒的代码！",
+          "摸摸狗头，Bug 退散！",
+          "PR 准备好了吗？本柴帮你盯着流水线！"
+        ],
+        "en-US": [
+          "Woof! Copilot Shiba reporting for pair-programming duty!",
+          "Tail at maximum wag—let's ship great code today!",
+          "Pet the shiba for instant bug repellant!",
+          "PR ready? I'll keep an eye on the pipeline!"
+        ]
+      },
+      "quota": {
+        "zh-CN": {
+          "idle": "Copilot 额度还剩 {percent}%，活力满满汪！",
+          "idleUnknown": "Copilot 柴犬已上线，随时陪跑！",
+          "low": "Copilot 只剩 {percent}% 了，省着点用汪！",
+          "depleted": "Copilot 额度用完啦，趴窝充个电～",
+          "error": "查不到 Copilot 额度，检查下 gh 登录状态汪！"
+        },
+        "en-US": {
+          "idle": "Copilot quota at {percent}%—full of energy, woof!",
+          "idleUnknown": "Copilot Shiba is online and ready to pair!",
+          "low": "Copilot is down to {percent}%—save it for key commits!",
+          "depleted": "Copilot quota's empty. Curled up for a recharge~",
+          "error": "Couldn't read Copilot quota—check your gh auth!"
+        }
+      },
+      "activityLines": {
+        "zh-CN": {
+          "thinking": "柴犬歪头思考方案中…",
+          "coding": "副驾驶加速补全代码中，汪！",
+          "testing": "正在跑测试校验，冲呀！",
+          "waiting_approval": "汪汪！这里需要你批准一下哦！",
+          "completed": "大功告成！摇尾巴庆祝🎉",
+          "error": "嗷呜，测试或命令出错啦，快看看！",
+          "idle": "乖乖蹲守在副驾驶座上～"
+        },
+        "en-US": {
+          "thinking": "Tilting my head and thinking it through…",
+          "coding": "Copilot paws typing away—woof!",
+          "testing": "Fetching test results right now!",
+          "waiting_approval": "Woof! Need your approval to continue!",
+          "completed": "Mission accomplished! Victory tail wags!",
+          "error": "Ruff… something errored out. Let's inspect!",
+          "idle": "Sitting happily in the copilot seat~"
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,22 @@
 > - **Windows (Electron, 3 editions: GPT / Gemini / Dual-Pet)** — current branch (`windows`)
 > - **Linux (GNOME Shell 50 Wayland)** — switch to the [`main` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/main)
 
-Native Windows desktop quota pet built with **Electron + pure Node.js ESM** (zero third-party runtime dependencies, **no Python required**). Supports building three standalone editions from one codebase: **GPT-only**, **Gemini-only**, and **Dual-Pet**.
+Native Windows desktop quota pet & AI coding companion built with **Electron 38 + pure Node.js ESM** (zero third-party runtime dependencies, **no Python required**). Supports building three standalone editions from one codebase: **GPT-only**, **Gemini-only**, and **Dual-Pet**.
+
+### Feature Highlights
+- **Multi-Provider Live Quota Dashboard**: Plugin registry supporting **Codex, Antigravity (Gemini), Claude Code, Cursor, and GitHub Copilot**, with automatic CLI discovery (including Microsoft Store Codex and local Antigravity Tools cache sync), 5-hour & weekly windows, burn-rate ETA estimates, and native recovery notifications.
+- **Click-to-Open Action Hub & 8-Tab Feature Drawer**: Single-click any pet to open an orbital hub and full 8-tab drawer:
+  1. **Care & RPG**: Pat, feed, dispatch jobs for coins, XP/levels, mood, and 7-day check-in streak;
+  2. **AI Chat**: Offline persona chat + OpenAI-compatible API / local Ollama + **one-click screenshot Vision Q&A**;
+  3. **Web & Desktop Launcher**: Curated AI portals + auto-detected Windows desktop apps + custom shortcuts;
+  4. **Pomodoro & Wellness**: Focus timer, stretch/eye-care reminders, and hourly chime;
+  5. **Notes & Todos**: Sticky notes and reward-bearing todo list;
+  6. **Mini Games**: Built-in `2048`, Rock-Paper-Scissors, and `Bongo` typing rhythm mode;
+  7. **Dev Tools**: Live CPU/RAM monitor, clipboard history ring buffer, and developer utilities;
+  8. **Wardrobe & SFX**: **8 wearable SVG head accessories**, **16 achievements**, Web Audio SFX + 5 ambient focus soundscapes + TTS.
+- **Global Spotlight Command Bar**: Press `Ctrl+Alt+Space` anytime for quick commands, safe math evaluation, and instant pet actions.
+- **Per-Pet Skins & Activity Zones**: **5 built-in skins** (*Classic Cozy*, *Cyber Neon*, *Pixel Studio*, *Sakura Dream*, *Obsidian Gold*) selectable **independently per pet**, custom user skin packs, plus **5 activity range modes** (defaulting to the bottom taskbar strip, with bottom-right, bottom-left, lower-half, and full-screen options).
+- **Real-Time Agent Activity Hooks**: Local HTTP listener at `http://127.0.0.1:17823/event` with visual Diagnostics panel so pets react live when coding agents think, code, run tests, or await approval.
 
 ---
 
@@ -120,11 +135,13 @@ npm run dev:gemini
 npm run dev:both
 ```
 
-Run unit tests (zero external test dependencies):
+Run unit tests (53 built-in `node:test` tests, zero external test dependencies):
 
 ```powershell
 npm test
 ```
+
+> Silent Windows launcher: Double-click `Launch-AI-Pet.vbs` in the project root to start the Dual-Pet edition in the background with no console window.
 
 Regenerate icons (or sync sprites if Linux `../extension/ai-pet@local/assets/` is present):
 
@@ -166,13 +183,13 @@ npm run build:both -- --dir
 
 ## 5. Desktop Interactions & System Tray
 
-### Pet Interactions
-- **Hover**: Show the pet's real-time quota card (5-hour window, weekly quota, and reset countdown).
-- **Right-click**: Pin / unpin the quota card.
-- **Left-click**: Head pat (triggers lines and happy animation; in Dual-Pet mode, repeatedly patting one pet triggers jealousy & makeup skits).
-- **Middle-click**: Play a skit immediately (dual skit in Dual-Pet mode, solo skit in single-pet mode).
-- **Left-drag**: Move the pet's home position (snaps near screen bottom/edges and persists automatically).
-- **Click-through**: Transparent overlay areas are fully click-through; only pets, cards, and bubbles capture mouse input.
+### Pet Interactions & Shortcuts
+- **Hover**: Show the pet's live quota card (5-hour window, weekly quota, burn-rate ETA, and reset countdown).
+- **Left-click**: Open the orbital **Action Hub** (Care, AI Chat, Web & Apps, Pomodoro, Notes, Mini Games, Dev Tools, Wardrobe & SFX); click the pet again or click the empty center ring to close.
+- **Double-click**: Head pat (triggers persona lines, heart particles, and animations; in Dual-Pet mode, repeatedly patting one pet triggers jealousy & makeup skits).
+- **Left-drag**: Drag each pet independently with per-pet saved positions, clamped smoothly to your selected Activity Range (bottom taskbar strip by default).
+- **Global Shortcuts**: `Ctrl+Alt+Space` Spotlight bar, `Ctrl+Alt+P` Action Hub, `Ctrl+Alt+M` AI Chat drawer.
+- **Non-focus-stealing click-through**: Transparent overlay runs with `WS_EX_NOACTIVATE` so clicking pets never steals focus from editors or games, while transparent areas remain click-through.
 
 ### System Tray
 - **Left-click tray icon**: Toggle the quota details card.

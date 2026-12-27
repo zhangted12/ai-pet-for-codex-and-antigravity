@@ -40,6 +40,7 @@ export function createBuilderConfig(flavorInput, { dir = false } = {}) {
     'flavor.json',
     'electron/**/*',
     'src/**/*',
+    'skins/**/*',
     'assets/rig.json',
     `assets/icons/tray-${flavor.id}.png`,
     `assets/icons/app-${flavor.id}.ico`,
@@ -59,10 +60,13 @@ export function createBuilderConfig(flavorInput, { dir = false } = {}) {
 
   files.push(
     '!dist/**/*',
+    '!packages/**/*',
+    '!.github/**/*',
     '!tests/**/*',
     '!scripts/**/*',
     '!README.md',
     '!README.zh-CN.md',
+    '!Launch-AI-Pet.vbs',
     '!.electron-builder-*.json',
   );
 
@@ -79,6 +83,7 @@ export function createBuilderConfig(flavorInput, { dir = false } = {}) {
     win: {
       icon: `assets/icons/app-${flavor.id}.ico`,
       executableName: flavor.executableName,
+      signAndEditExecutable: Boolean(process.env.CSC_LINK || process.env.CI === 'true'),
       target: dir ? ['dir'] : ['nsis', 'portable'],
     },
     nsis: {

@@ -133,9 +133,6 @@ export async function checkForUpdates({
     const controller = new AbortController();
     const effectiveTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
     const timer = setTimeout(() => controller.abort(), effectiveTimeout);
-    if (typeof timer?.unref === 'function') {
-        timer.unref();
-    }
 
     try {
         const response = await fetchImpl(url, {

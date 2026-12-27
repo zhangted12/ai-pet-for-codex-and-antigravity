@@ -199,6 +199,12 @@ function envString(env, ...keys) {
  * When a synthetic/isolated env (e.g. `{ PATH: tmpDir }`) lacks home/AppData variables
  * on Windows, this returns `[]` so tests never accidentally resolve host binaries.
  */
+function joinWinAware(base, ...rest) {
+    if (typeof base === 'string' && base.startsWith('/') && !base.includes('\\'))
+        return path.posix.join(base, ...rest);
+    return path.win32.join(base, ...rest);
+}
+
 export function getFallbackCliDirs({ platform = process.platform, env = process.env } = {}) {
     if (platform === 'win32') {
         const appData = envString(env, 'APPDATA');
@@ -208,27 +214,27 @@ export function getFallbackCliDirs({ platform = process.platform, env = process.
 
         const dirs = [];
         if (appData)
-            dirs.push(path.win32.join(appData, 'npm'));
+            dirs.push(joinWinAware(appData, 'npm'));
         if (userProfile)
-            dirs.push(path.win32.join(userProfile, '.local', 'bin'));
+            dirs.push(joinWinAware(userProfile, '.local', 'bin'));
         if (localAppData) {
-            dirs.push(path.win32.join(localAppData, 'Programs'));
-            dirs.push(path.win32.join(localAppData, 'Programs', 'cursor', 'resources', 'app', 'bin'));
-            dirs.push(path.win32.join(localAppData, 'Programs', 'Antigravity', 'bin'));
+            dirs.push(joinWinAware(localAppData, 'Programs'));
+            dirs.push(joinWinAware(localAppData, 'Programs', 'cursor', 'resources', 'app', 'bin'));
+            dirs.push(joinWinAware(localAppData, 'Programs', 'Antigravity', 'bin'));
         }
         if (appData)
-            dirs.push(path.win32.join(appData, 'Antigravity', 'bin'));
+            dirs.push(joinWinAware(appData, 'Antigravity', 'bin'));
         if (userProfile) {
-            dirs.push(path.win32.join(userProfile, '.gemini', 'antigravity', 'bin'));
-            dirs.push(path.win32.join(userProfile, '.cargo', 'bin'));
+            dirs.push(joinWinAware(userProfile, '.gemini', 'antigravity', 'bin'));
+            dirs.push(joinWinAware(userProfile, '.cargo', 'bin'));
         }
         if (localAppData)
-            dirs.push(path.win32.join(localAppData, 'Microsoft', 'WinGet', 'Links'));
+            dirs.push(joinWinAware(localAppData, 'Microsoft', 'WinGet', 'Links'));
         if (programFiles) {
-            dirs.push(path.win32.join(programFiles, 'nodejs'));
-            dirs.push(path.win32.join(programFiles, 'GitHub CLI'));
+            dirs.push(joinWinAware(programFiles, 'nodejs'));
+            dirs.push(joinWinAware(programFiles, 'GitHub CLI'));
         }
-        if (localAppData || userProfile) {
+        if (process.platform === 'win32' && (localAppData || userProfile)) {
             const storeCodexDir = discoverWindowsStoreCodexDir();
             if (storeCodexDir)
                 dirs.push(storeCodexDir);
@@ -295,12 +301,12 @@ function resolveCandidateWindows(target, env, exts, includeFallbacks, fallbackDi
 
     for (const dir of searchDirs) {
         if (parsedExt) {
-            const direct = path.win32.join(dir, target);
+            const direct = joinWinAware(dir, target);
             if (isFile(direct))
                 return direct;
         }
         for (const ext of exts) {
-            const candidate = path.win32.join(dir, target + ext);
+            const candidate = joinWinAware(dir, target + ext);
             if (isFile(candidate))
                 return candidate;
         }

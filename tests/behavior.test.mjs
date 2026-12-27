@@ -360,6 +360,7 @@ test('PetDirector works in 1-pet solo mode for both gpt and gemini without partn
         const director = new PetDirector({ [id]: sprite }, {
             autoSkit: false,
             quietSkit: false,
+            locale: 'zh-CN',
             hideBubbles() {},
             onActivityChanged() {},
             say: (speaker, line) => spoken.push([speaker, line]),
@@ -441,6 +442,7 @@ test('PetDirector works in 2-pet mode: jealousy, forgiveness, sleeping comfort, 
     const director = new PetDirector({ codex: dragon, antigravity: cat }, {
         autoSkit: false,
         quietSkit: false,
+        locale: 'zh-CN',
         hideBubbles() {},
         onActivityChanged() {},
         cardReminders: reminders,

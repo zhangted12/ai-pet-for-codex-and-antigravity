@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
+<img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
 
 # AI Pet for Codex & Antigravity · Windows Edition
 
@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="docs/images/demo-action-hub.png" alt="AI Pet Live Screenshot: Dual Companions, Accessories & Orbital Action Hub" width="100%" />
+<img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-action-hub.jpg" alt="AI Pet Live Screenshot: Dual Companions, Accessories & Orbital Action Hub" width="100%" />
 
 </div>
 
@@ -47,7 +47,7 @@ Built with **Electron 38 + pure Node.js ESM** (zero third-party runtime dependen
 
 | 📊 Live Quota Hover Card & Dual-Pet Panel | 🎨 Skins Workshop (Independent Per-Pet Skins) |
 | :---: | :---: |
-| <img src="docs/images/demo-quota-card.png" alt="Live Quota Hover Card and Panel Screenshot" width="100%" /> | <img src="docs/images/demo-skins-settings.png" alt="Skins Workshop Per-Pet Selector Screenshot" width="100%" /> |
+| <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-quota-card.jpg" alt="Live Quota Hover Card and Panel Screenshot" width="100%" /> | <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-skins-settings.jpg" alt="Skins Workshop Per-Pet Selector Screenshot" width="100%" /> |
 
 </div>
 

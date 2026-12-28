@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
+<img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/assets/icons/tray-both.png" alt="AI Pet Logo" width="76" height="76" />
 
 # AI Pet for Codex & Antigravity · Windows 桌面宠物
 
@@ -17,7 +17,7 @@
 
 <br />
 
-<img src="docs/images/demo-action-hub.png" alt="AI Pet 实机界面：双宠独立换肤、头饰与环形功能轮盘" width="100%" />
+<img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-action-hub.jpg" alt="AI Pet 实机界面：双宠独立换肤、头饰与环形功能轮盘" width="100%" />
 
 </div>
 
@@ -47,7 +47,7 @@
 
 | 📊 实时额度悬浮卡与双宠监控面板 | 🎨 皮肤工坊（支持按桌宠独立换肤） |
 | :---: | :---: |
-| <img src="docs/images/demo-quota-card.png" alt="实时额度悬浮卡与监控面板实机截图" width="100%" /> | <img src="docs/images/demo-skins-settings.png" alt="皮肤工坊独立换肤实机截图" width="100%" /> |
+| <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-quota-card.jpg" alt="实时额度悬浮卡与监控面板实机截图" width="100%" /> | <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-skins-settings.jpg" alt="皮肤工坊独立换肤实机截图" width="100%" /> |
 
 </div>
 

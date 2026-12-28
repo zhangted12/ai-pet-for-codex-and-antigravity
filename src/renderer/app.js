@@ -44,6 +44,7 @@ const SNAP_DISTANCE = 24;
 const DRAG_THRESHOLD = 6;
 const CARD_WIDTH = 300;
 const CARD_HIDE_DELAY_MS = 120;
+const PET_HOVER_PROXIMITY_PX = 24;
 const BUBBLE_WIDTH = 230;
 const BUBBLE_GAP = 7;
 const TICK_INTERVAL_MS = 30_000;
@@ -141,9 +142,10 @@ function arraysEqual(a, b) {
     return true;
 }
 
-function pointInRect(x, y, rect) {
+function pointInRect(x, y, rect, pad = 0) {
     return rect.width > 0 && rect.height > 0 &&
-        x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+        x >= rect.left - pad && x <= rect.right + pad &&
+        y >= rect.top - pad && y <= rect.bottom + pad;
 }
 
 function moodAriaLabel(mood, locale) {
@@ -664,12 +666,16 @@ class PetOverlayApp {
         this._cardEl.className = 'ai-pet-quota-card is-hidden';
         this._cardEl.appendChild(this._cardDetails.element);
         this._cardEl.addEventListener('mouseenter', () => {
+            if (!this._isCardInteractive())
+                return;
             this._cardHovered = true;
             this._syncCard();
         });
         this._cardEl.addEventListener('mouseleave', () => {
-            this._cardHovered = false;
-            this._syncCard();
+            if (this._cardHovered) {
+                this._cardHovered = false;
+                this._syncCard();
+            }
         });
         this._stage.appendChild(this._cardEl);
 
@@ -2268,9 +2274,9 @@ class PetOverlayApp {
 
     _onInteract(kind, providerId) {
         if (kind === 'pin') {
-            this._pinnedProvider = this._pinnedProvider === providerId ? null : providerId;
-            this._dismissed = false;
-            this._syncCard();
+            this._pinnedProvider = null;
+            this._dismissed = true;
+            this._hideCard();
         } else if (kind === 'headpat') {
             const provider = this._providers.get(providerId);
             const remaining = provider
@@ -2498,20 +2504,18 @@ class PetOverlayApp {
 
         const cardVisible = !this._cardEl.classList.contains('is-hidden');
         const hovered = this._hoveredPetId;
-        const cardHovered = this._cardHovered && cardVisible;
+        const cardHovered = this._cardHovered && cardVisible && this._isCardInteractive();
 
-        if (waitForHover && !hovered && !cardHovered && cardVisible &&
-            this._cardProvider?.id !== this._pinnedProvider) {
+        if (waitForHover && !hovered && !cardHovered && cardVisible) {
             this._cardHideTimer = setTimeout(() => {
                 this._cardHideTimer = null;
                 this._syncCard(false);
             }, CARD_HIDE_DELAY_MS);
-            this._positionCard();
-            this._positionBubbles();
+            this._syncCursorTracking();
             return;
         }
 
-        const providerId = hovered ?? (cardHovered ? this._cardProvider?.id : this._pinnedProvider);
+        const providerId = hovered ?? (cardHovered ? this._cardProvider?.id : null);
         if (!providerId) {
             this._hideCard();
             return;
@@ -2571,9 +2575,12 @@ class PetOverlayApp {
         this._cardEl.style.top = `${Math.round(y)}px`;
         this._cardEl.style.maxHeight = `${Math.max(40, Math.floor(maxAvailable))}px`;
         this._syncWalker();
-        this._setMouseInteractive(true);
         this._syncCursorTracking();
         this._refreshHitTest();
+    }
+
+    _isCardInteractive() {
+        return Boolean(this._cardEl && this._cardEl.querySelector('button, a'));
     }
 
     _hideCard() {
@@ -2770,7 +2777,7 @@ class PetOverlayApp {
         let hoveredPet = null;
         if (this._visible && !this._spotlight?.isOpen) {
             for (const [id, sprite] of this._sprites) {
-                if (sprite.visible && pointInRect(clientX, clientY, sprite.element.getBoundingClientRect())) {
+                if (sprite.visible && pointInRect(clientX, clientY, sprite.element.getBoundingClientRect(), PET_HOVER_PROXIMITY_PX)) {
                     hoveredPet = id;
                     break;
                 }
@@ -2778,7 +2785,8 @@ class PetOverlayApp {
         }
 
         const cardVisible = !this._cardEl.classList.contains('is-hidden');
-        const overCard = cardVisible && pointInRect(clientX, clientY, this._cardEl.getBoundingClientRect());
+        const overCard = cardVisible && this._isCardInteractive() &&
+            pointInRect(clientX, clientY, this._cardEl.getBoundingClientRect());
 
         if (hoveredPet !== this._hoveredPetId || overCard !== this._cardHovered) {
             if (hoveredPet)
@@ -2786,6 +2794,8 @@ class PetOverlayApp {
             this._hoveredPetId = hoveredPet;
             this._cardHovered = overCard;
             this._syncCard();
+        } else if (cardVisible && !hoveredPet && !overCard && this._cardHideTimer === null) {
+            this._syncCard(false);
         }
     }
 
@@ -2818,7 +2828,7 @@ class PetOverlayApp {
                 return true;
         }
 
-        if (!this._cardEl.classList.contains('is-hidden')) {
+        if (!this._cardEl.classList.contains('is-hidden') && this._isCardInteractive()) {
             if (pointInRect(clientX, clientY, this._cardEl.getBoundingClientRect()))
                 return true;
         }
@@ -2844,7 +2854,8 @@ class PetOverlayApp {
     }
 
     _syncCursorTracking() {
-        const shouldTrack = this._hasOpenInteractivePopup();
+        const cardVisible = Boolean(this._cardEl && !this._cardEl.classList.contains('is-hidden'));
+        const shouldTrack = this._hasOpenInteractivePopup() || cardVisible || this._hoveredPetId !== null;
         if (shouldTrack === this._cursorTrackingActive)
             return;
         this._cursorTrackingActive = shouldTrack;

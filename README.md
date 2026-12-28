@@ -45,9 +45,16 @@ Built with **Electron 38 + pure Node.js ESM** (zero third-party runtime dependen
 
 <div align="center">
 
-| 📊 Live Quota Hover Card & Dual-Pet Panel | 🎨 Skins Workshop (Independent Per-Pet Skins) |
-| :---: | :---: |
-| <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-quota-card.jpg" alt="Live Quota Hover Card and Panel Screenshot" width="100%" /> | <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-skins-settings.jpg" alt="Skins Workshop Per-Pet Selector Screenshot" width="100%" /> |
+<table>
+  <tr>
+    <th width="50%" align="center">📊 Live Quota Hover Card &amp; Dual-Pet Panel</th>
+    <th width="50%" align="center">🎨 Skins Workshop (Independent Per-Pet Skins)</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-quota-card.jpg" alt="Live Quota Hover Card and Panel Screenshot" width="100%" /></td>
+    <td width="50%" align="center"><img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-skins-settings.jpg" alt="Skins Workshop Per-Pet Selector Screenshot" width="100%" /></td>
+  </tr>
+</table>
 
 </div>
 

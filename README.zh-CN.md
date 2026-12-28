@@ -45,9 +45,16 @@
 
 <div align="center">
 
-| 📊 实时额度悬浮卡与双宠监控面板 | 🎨 皮肤工坊（支持按桌宠独立换肤） |
-| :---: | :---: |
-| <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-quota-card.jpg" alt="实时额度悬浮卡与监控面板实机截图" width="100%" /> | <img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-skins-settings.jpg" alt="皮肤工坊独立换肤实机截图" width="100%" /> |
+<table>
+  <tr>
+    <th width="50%" align="center">📊 实时额度悬浮卡与双宠监控面板</th>
+    <th width="50%" align="center">🎨 皮肤工坊（支持按桌宠独立换肤）</th>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-quota-card.jpg" alt="实时额度悬浮卡与监控面板实机截图" width="100%" /></td>
+    <td width="50%" align="center"><img src="https://cdn.jsdelivr.net/gh/zhangted12/ai-pet-for-codex-and-antigravity@windows/docs/images/demo-skins-settings.jpg" alt="皮肤工坊独立换肤实机截图" width="100%" /></td>
+  </tr>
+</table>
 
 </div>
 

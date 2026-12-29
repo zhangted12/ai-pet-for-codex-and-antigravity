@@ -25,7 +25,6 @@ import {
     parseArchive,
     parseCodex,
     parseGemini,
-    parseNextReset,
     parseRank,
     RANK_URL,
     updateProduct,
@@ -38,7 +37,8 @@ import {
     writeStateEnvelope,
 } from '../src/collector/storage.js';
 import { CollectorService } from '../src/collector/index.js';
-import { activeEvent } from '../src/shared/resetLines.js';
+import { activeEvent, bursts, skit, visibleEvents } from '../src/shared/resetLines.js';
+import { PetDirector } from '../src/behavior/petDirector.js';
 
 // --- Codex resetCards & snapshot tests (parity with tests/test_codex_cards.py) ---
 
@@ -211,9 +211,9 @@ test('antigravity normalizePayload and collect normalize groups/buckets and vali
     assert.equal(okEntry.windows.length, 2);
 });
 
-// --- Public resets parser & lifecycle tests (parity with tests/test_resets.py) ---
+// --- Public resets parser & lifecycle tests (parity with fd27d02 tests/test_resets.py) ---
 
-test('resets.js parity with tests/test_resets.py and flavor-filtered fetching', async () => {
+test('resets.js parity with fd27d02 tests/test_resets.py and flavor-filtered fetching', async () => {
     const POST = 'https://x.com/thsottiaux/status/123';
     const TIME = '2026-12-19T22:21:11Z';
     const NOW = 1797718871;
@@ -239,6 +239,19 @@ test('resets.js parity with tests/test_resets.py and flavor-filtered fetching', 
     const READY = { ...EMPTY, initialized: true };
     const feed = (...events) => parseArchive('codex', { events, possibleSignals: [] });
 
+    // NextReset confirmation note links back to original announcement X post without celebrating
+    const note = 'https://nextreset.org/codex-reset-20261229.txt';
+    const noteEvidence = [
+        { role: 'announcement', sourceUrl: POST },
+        { role: 'confirmation', sourceUrl: note },
+    ];
+    const noteRows = feed({ ...NEXT, sourceUrl: note, evidence: noteEvidence });
+    const noteState = updateProduct(READY, noteRows, STATUS, NOW);
+    assert.equal(noteState.events[0].url, POST);
+    assert.equal(noteState.events[0].phase, 'pending');
+    assert.equal(noteState.new_events.length, 0);
+    assert.equal(noteState.state, 'normal');
+
     // Codex filters & untrusted URL rejection
     const codexEvents = parseCodex({
         events: [
@@ -253,7 +266,7 @@ test('resets.js parity with tests/test_resets.py and flavor-filtered fetching', 
     assert.equal(codexEvents[0].published_at, NOW);
     assert.throws(() => parseCodex({ events: [{ ...CODEX, source_url: 'file:///tmp/untrusted' }] }));
 
-    // Gemini rolling_out without planScope -> confirmed
+    // Gemini rolling_out -> confirmed never auto-promotes to just_reset_24h or new_events
     const current = { ...GEMINI, quote: 'Santa is in town with gifts, resetting Gemini quota on Antigravity' };
     delete current.planScope;
     const ag = {
@@ -272,7 +285,11 @@ test('resets.js parity with tests/test_resets.py and flavor-filtered fetching', 
         events: [{ ...ag, lifecycle: 'confirmed', confirmedAt: TIME }],
     });
     for (const combined of [[...agConfirmed, ...parseGemini([current])], [...parseGemini([current]), ...agConfirmed]]) {
-        assert.equal(updateProduct(rollingState, combined, STATUS, NOW).state, 'just_reset_24h');
+        const updated = updateProduct(rollingState, combined, STATUS, NOW);
+        assert.equal(updated.state, 'normal');
+        assert.deepEqual(updated.events.map(e => e.stage), ['confirmed']);
+        assert.deepEqual(updated.events.map(e => e.phase), ['pending']);
+        assert.equal(updated.new_events.length, 0);
     }
 
     // Rank fallback + deduplication when primary returns
@@ -285,28 +302,63 @@ test('resets.js parity with tests/test_resets.py and flavor-filtered fetching', 
     assert.equal(restored.events[0].id, '124');
     assert.throws(() => parseRank('Access denied'));
 
-    // Window transitions: normal -> upcoming_7d -> pending -> just_reset_24h -> dedup
+    // Baseline expiry & outage: stays pending until DAY, never just_reset_24h
+    const failed = [[], { sources: [], errors: ['unreachable'] }];
+    let expSt = updateProduct(EMPTY, ...failed, NOW - 10);
+    assert.equal(expSt.initialized, false);
+    expSt = updateProduct(expSt, feed(NEXT), STATUS, NOW);
+    assert.equal(expSt.new_events.length, 0);
+    expSt = updateProduct(expSt, ...failed, NOW + DAY - 1);
+    assert.equal(expSt.state, 'normal');
+    assert.equal(expSt.events[0].phase, 'pending');
+    expSt = updateProduct(expSt, ...failed, NOW + DAY);
+    assert.equal(expSt.state, 'normal');
+    assert.equal(expSt.events.length, 0);
+
+    // Window transitions: normal -> upcoming_7d (new_events) -> pending -> confirmed stays pending/normal (no new_events)
     const planFeed = feed({ ...PLAN, announcementAt: '2026-12-01T00:00:00Z' });
     let st = updateProduct(READY, planFeed, STATUS, NOW - WEEK - 1);
     assert.equal(st.state, 'normal');
     st = updateProduct(st, planFeed, STATUS, NOW - WEEK);
+    assert.equal(st.state, 'upcoming_7d');
     assert.equal(st.new_events[0].phase, 'upcoming_7d');
     st = updateProduct(st, planFeed, STATUS, NOW - 1);
     assert.equal(st.new_events.length, 0);
     st = updateProduct(st, [], STATUS, NOW);
     assert.equal(st.events[0].phase, 'pending');
+    assert.equal(st.state, 'normal');
     const combined = [...feed(NEXT), ...parseCodex({ events: [CODEX] })];
     st = updateProduct(st, combined, STATUS, NOW + 60);
-    assert.equal(st.new_events.length, 1);
-    assert.equal(st.state, 'just_reset_24h');
+    assert.equal(st.new_events.length, 0);
+    assert.equal(st.state, 'normal');
+    assert.equal(st.events[0].stage, 'confirmed');
+    assert.equal(st.events[0].phase, 'pending');
     assert.equal(updateProduct(st, combined, STATUS, NOW + 300).new_events.length, 0);
 
-    // Future confirmation requires fresh evidence
-    let futureSt = updateProduct(READY, feed(NEXT), STATUS, NOW - 60);
-    assert.equal(futureSt.events[0].phase, 'pending');
+    // Future confirmation has phase 'normal' until published_at passes and fresh evidence arrives
+    const futureSt = updateProduct(READY, feed(NEXT), STATUS, NOW - 60);
+    assert.equal(futureSt.events[0].phase, 'normal');
     const offlineSt = updateProduct(futureSt, [], { sources: [], errors: ['timeout'] }, NOW);
     assert.equal(offlineSt.state, 'normal');
-    assert.equal(updateProduct(offlineSt, feed(NEXT), STATUS, NOW).state, 'just_reset_24h');
+    assert.equal(offlineSt.new_events.length, 0);
+    const refreshedSt = updateProduct(offlineSt, feed(NEXT), STATUS, NOW);
+    assert.equal(refreshedSt.events[0].stage, 'confirmed');
+    assert.equal(refreshedSt.events[0].phase, 'pending');
+    assert.equal(refreshedSt.new_events.length, 0);
+
+    // possibleSignals cap expires at min(until, at + DAY)
+    const longUntil = '2026-12-25T22:21:11Z';
+    const signalRows = parseArchive('codex', {
+        events: [],
+        possibleSignals: [{
+            resetType: 'automatic_global',
+            lastSupportingEvidenceAt: TIME,
+            expiresAt: longUntil,
+            evidence: NEXT.evidence,
+            summary: NEXT.summary,
+        }],
+    });
+    assert.equal(signalRows[0].expires, NOW + DAY);
 
     // Flavor-filtered collectResets: gpt only fetches codex URLs, gemini only fetches antigravity URLs
     const codexFetched = [];
@@ -341,7 +393,7 @@ test('storage.js handles %LOCALAPPDATA%, atomic rename retries on Windows locks,
     );
     assert.equal(
         defaultDataDir('gemini', { platform: 'win32', env: {}, homedir: 'C:\\Users\\Alice' }),
-        'C:\\Users\\Alice\\AppData\\Local\\AppData\\Local\\ai-pet-gemini'.replace('AppData\\Local\\AppData\\Local', 'AppData\\Local'),
+        'C:\\Users\\Alice\\AppData\\Local\\ai-pet-gemini',
     );
     assert.equal(
         defaultDataDir('both', { platform: 'linux', homedir: '/home/alice' }),
@@ -396,9 +448,9 @@ test('storage.js handles %LOCALAPPDATA%, atomic rename retries on Windows locks,
     }
 });
 
-// --- CollectorService integration tests ---
+// --- CollectorService integration & fd27d02 manual reset parity tests ---
 
-test('CollectorService filters by flavor, persists numeric cardReminders, and handles manual reset confirmation', async () => {
+test('CollectorService filters by flavor, persists numeric cardReminders, and migrates legacy manual-resets.json', async () => {
     const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-pet-svc-'));
     try {
         let nowSec = 1_798_000_000;
@@ -407,7 +459,16 @@ test('CollectorService filters by flavor, persists numeric cardReminders, and ha
             id: '123', posts: ['123'], url: 'https://x.com/_mohansolo/status/123',
             author: '@_mohansolo', at: nowSec, expires: nowSec + 3600, stage: 'pending', phase: 'pending',
         };
-        let upstreamEvents = [pending];
+
+        // Seed legacy manual-resets.json format (posts/url instead of handledIds)
+        await writeJsonAtomic(path.join(tmpDir, 'manual-resets.json'), [{
+            provider: 'antigravity',
+            eventId: '123',
+            confirmedAt: nowSec - 60,
+            posts: ['123', '456'],
+            url: pending.url,
+            author: pending.author,
+        }]);
 
         const service = new CollectorService({
             flavor: 'gemini',
@@ -424,7 +485,7 @@ test('CollectorService filters by flavor, persists numeric cardReminders, and ha
                 return {
                     antigravity: {
                         state: 'normal',
-                        events: upstreamEvents,
+                        events: [pending],
                         seen: [],
                         new_events: [],
                         initialized: true,
@@ -434,31 +495,23 @@ test('CollectorService filters by flavor, persists numeric cardReminders, and ha
             },
         });
 
+        await service._loadPersistedState();
+        // Legacy manual record migrated handledIds cleanly even before resets.json exists
+        assert.equal(activeEvent(service.getResetProviders().antigravity, nowSec * 1000)?.manual, true);
+        assert.deepEqual(service.getResetProviders().antigravity.handled, ['123', '123', '456']);
+
         await service.refreshNow();
         assert.deepEqual(calledCollectors, ['antigravity']);
         assert.deepEqual(service.getQuotaProviders().map(p => p.id), ['antigravity']);
 
+        // Pending signal '123' is suppressed by migrated legacy record
         await service.refreshResets();
+        assert.equal(visibleEvents(service.getResetProviders().antigravity, nowSec * 1000).filter(e => e.phase === 'pending').length, 0);
 
-        // Non-pending / wrong-provider / personal window IDs cannot be confirmed
-        await service.confirmReset('codex', '123');
-        await service.confirmReset('antigravity', 'gemini-weekly');
-        assert.equal(await readJsonSafe(service.manualResetsFile), null);
-
-        // Confirm valid pending event
-        const emitted = [];
-        service.on('resets', payload => emitted.push(payload));
-        await service.confirmReset('antigravity', '123');
-        // Second click is a no-op (already confirmed)
-        await service.confirmReset('antigravity', '123');
-        assert.equal(emitted.length, 1);
-        assert.equal(emitted[0].providers.antigravity.state, 'just_reset_24h');
-        assert.equal(emitted[0].providers.antigravity.events[0].manual, true);
-
-        // Upstream disappearance preserves manual confirmation for 24h
-        upstreamEvents = [];
-        await service.refreshResets();
-        assert.equal(activeEvent(service.getResetProviders().antigravity, nowSec * 1000)?.manual, true);
+        // Wrong-flavor provider confirmation is ignored cleanly
+        const beforeCount = (await readJsonSafe(service.manualResetsFile)).length;
+        await service.confirmReset('codex', false);
+        assert.equal((await readJsonSafe(service.manualResetsFile)).length, beforeCount);
 
         // UI state persists numeric cardReminders across reload
         await service.saveUiState({
@@ -488,10 +541,174 @@ test('CollectorService filters by flavor, persists numeric cardReminders, and ha
         nowSec += DAY;
         await reloaded._loadPersistedState();
         assert.equal(reloaded.getResetProviders().antigravity.state, 'normal');
-        assert.equal(reloaded.getResetProviders().antigravity.events.length, 0);
+        assert.equal(activeEvent(reloaded.getResetProviders().antigravity, nowSec * 1000), undefined);
 
         service.stop();
         reloaded.stop();
+    } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+});
+
+test('CollectorService + PetDirector full fd27d02 manual reset lifecycle parity (offline confirm, undo, suppress, alias, renew, no quota write)', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-pet-manual-'));
+    try {
+        let nowSec = 1_798_000_000;
+        const pending = {
+            id: '123', posts: ['123'], url: 'https://x.com/_mohansolo/status/123',
+            author: '@_mohansolo', at: nowSec, expires: nowSec + 3600, stage: 'pending', phase: 'pending',
+        };
+        let upstream = { codex: [], antigravity: [] };
+        let fresh = { codex: [], antigravity: [] };
+
+        const spoken = [];
+        const sprite = { clearAction() {}, setReaction() {} };
+        const director = new PetDirector({ codex: sprite, antigravity: sprite }, {
+            autoSkit: false,
+            quietSkit: true,
+            hideBubbles() {},
+            onActivityChanged() {},
+            say: (id, line) => spoken.push([id, line]),
+            nowMs: () => nowSec * 1000,
+        });
+        director.start();
+
+        const makeService = () => {
+            const svc = new CollectorService({
+                flavor: 'both',
+                dataDir: tmpDir,
+                pollIntervalMs: 0,
+                resetIntervalMs: 0,
+                now: () => nowSec,
+                resetCollector: async () => ({
+                    codex: {
+                        state: 'normal',
+                        events: upstream.codex,
+                        seen: [],
+                        new_events: fresh.codex,
+                        initialized: true,
+                        source_status: { sources: ['test'], errors: [] },
+                    },
+                    antigravity: {
+                        state: 'normal',
+                        events: upstream.antigravity,
+                        seen: [],
+                        new_events: fresh.antigravity,
+                        initialized: true,
+                        source_status: { sources: ['test'], errors: [] },
+                    },
+                }),
+            });
+            svc.on('resets', ({ providers, announce }) => {
+                director.updateResets(providers, announce);
+            });
+            return svc;
+        };
+
+        const red = (state, ms = nowSec * 1000) => visibleEvents(state, ms).filter(e => e.phase === 'pending');
+
+        let svc = makeService();
+        await svc._loadPersistedState();
+
+        // 1. Offline manual confirm with ZERO resets.json & quietSkit: true works immediately!
+        const emitted = [];
+        svc.on('resets', p => emitted.push(p));
+        await svc.confirmReset('antigravity', false);
+        assert.equal(activeEvent(svc.getResetProviders().antigravity, nowSec * 1000)?.manual, true);
+        assert.equal(emitted.at(-1).announce, true);
+        assert.equal(spoken.length, 1);
+        assert.ok(bursts.antigravity.includes(spoken[0][1]));
+        director._finish();
+
+        // 2. Undo clears manual record and emits announce: false
+        await svc.confirmReset('antigravity', true);
+        assert.equal(activeEvent(svc.getResetProviders().antigravity, nowSec * 1000), undefined);
+        assert.equal(emitted.at(-1).announce, false);
+        assert.deepEqual(await readJsonSafe(svc.manualResetsFile), []);
+
+        // 3. Public reports (including legacy phase: 'just_reset_24h') only mark red, never celebrate
+        director.setQuietSkit(false);
+        const confirmed = {
+            ...pending, id: '456', posts: ['456'], stage: 'confirmed',
+            phase: 'just_reset_24h', expires: nowSec + DAY,
+        };
+        upstream = { codex: [pending], antigravity: [pending, confirmed] };
+        fresh = { codex: [], antigravity: [confirmed] };
+        await svc.refreshResets();
+        assert.equal(red(svc.getResetProviders().antigravity).length, 2);
+        assert.equal(activeEvent(svc.getResetProviders().antigravity, nowSec * 1000), undefined);
+        assert.equal(spoken.length, 1);
+        // Automatic 24h red expiry
+        assert.equal(red(svc.getResetProviders().antigravity, (nowSec + DAY) * 1000).length, 0);
+
+        // 4. Confirming antigravity clears all red signals for antigravity only (codex remains red)
+        await svc.confirmReset('antigravity', false);
+        assert.equal(red(svc.getResetProviders().antigravity).length, 0);
+        assert.equal(red(svc.getResetProviders().codex).length, 1);
+        assert.equal(spoken.length, 2);
+        director._finish();
+
+        // 5. Restart preserves dismissed state without replaying burst
+        svc.stop();
+        svc = makeService();
+        await svc._loadPersistedState();
+        assert.equal(red(svc.getResetProviders().antigravity).length, 0);
+        assert.equal(spoken.length, 2);
+
+        // 6. Post alias suppressed, independent new signal ID re-triggers red
+        const merged = { ...confirmed, id: 'ag-123', posts: ['123', '789'] };
+        const other = { ...confirmed, id: '7890', posts: ['7890'] };
+        upstream = { codex: [pending], antigravity: [merged, other] };
+        fresh = { codex: [], antigravity: [merged, other] };
+        await svc.refreshResets();
+        assert.deepEqual(red(svc.getResetProviders().antigravity).map(e => e.id), ['7890']);
+        assert.equal(spoken.length, 2);
+
+        // 7. Re-confirming renews the 24h deadline, dismisses new red, and emits fresh burst
+        nowSec += 600;
+        await svc.confirmReset('antigravity', false);
+        const [saved] = await readJsonSafe(svc.manualResetsFile);
+        assert.equal(saved.confirmedAt, nowSec);
+        assert.equal(red(svc.getResetProviders().antigravity).length, 0);
+        assert.equal(spoken.length, 3);
+        assert.equal(activeEvent(svc.getResetProviders().antigravity, (nowSec - 600 + DAY) * 1000)?.manual, true);
+        assert.equal(activeEvent(svc.getResetProviders().antigravity, (saved.confirmedAt + DAY) * 1000), undefined);
+        director._finish();
+
+        // 8. Separate dragon alert + joint skit when both are manually active
+        await svc.confirmReset('codex', false);
+        assert.equal(spoken.length, 4);
+        assert.equal(spoken[3][0], 'codex');
+        assert.ok(skit(
+            activeEvent(svc.getResetProviders().codex, nowSec * 1000),
+            activeEvent(svc.getResetProviders().antigravity, nowSec * 1000),
+        )[1].includes('联手'));
+
+        // 9. Undo restores still-live red reminders for antigravity
+        await svc.confirmReset('antigravity', true);
+        assert.equal(activeEvent(svc.getResetProviders().antigravity, nowSec * 1000), undefined);
+        assert.equal(red(svc.getResetProviders().antigravity).length, 2);
+
+        // 10. Confirm/Undo NEVER touches quota.json
+        assert.equal(await readJsonSafe(svc.quotaFile), null);
+
+        // 11. Single-flavor offline confirm works for gpt as well
+        const gptDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ai-pet-gpt-man-'));
+        try {
+            const gptSvc = new CollectorService({ flavor: 'gpt', dataDir: gptDir, pollIntervalMs: 0, resetIntervalMs: 0, now: () => nowSec });
+            await gptSvc._loadPersistedState();
+            await gptSvc.confirmReset('codex', false);
+            assert.equal(activeEvent(gptSvc.getResetProviders().codex, nowSec * 1000)?.manual, true);
+            await gptSvc.confirmReset('codex', true);
+            assert.equal(activeEvent(gptSvc.getResetProviders().codex, nowSec * 1000), undefined);
+            assert.equal(await readJsonSafe(gptSvc.quotaFile), null);
+            gptSvc.stop();
+        } finally {
+            await fs.rm(gptDir, { recursive: true, force: true });
+        }
+
+        svc.stop();
+        director.destroy();
     } finally {
         await fs.rm(tmpDir, { recursive: true, force: true });
     }

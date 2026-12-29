@@ -87,8 +87,8 @@ export class QuotaDetails {
         this.tick();
     }
 
-    tick() {
-        const now = Date.now() / 1000;
+    tick(nowMs = Date.now()) {
+        const now = nowMs / 1000;
         if (this._cardRow) {
             const {el, cards} = this._cardRow;
             const live = liveCards(cards, now);
@@ -108,7 +108,8 @@ export class QuotaDetails {
 
         for (const [id, entry] of this._links) {
             const state = this._announcements[id];
-            const rows = visibleEvents(state);
+            const rows = visibleEvents(state, nowMs);
+            const active = rows.some(e => e.manual);
             const source = !state
                 ? '等待采集'
                 : !state.source_status?.sources?.length
@@ -118,35 +119,49 @@ export class QuotaDetails {
                         : '';
             const items = rows.map(e => {
                 const scope = ['paid', 'paid_users'].includes(e.scope) ? '付费档 · ' : '';
-                let line = e.stage === 'planned' ? '预告到期，待核实' : '重置信号待确认';
-                if (e.rollingOut)
-                    line = '正在发放 · 待确认';
-                if (e.phase === 'upcoming_7d')
-                    line = '预计 {date} 重置 · 还剩{countdown}';
-                if (e.phase === 'just_reset_24h')
-                    line = '已确认重置 · {time_ago}刚发布';
-                if (e.manual)
-                    return {url: e.url, highlighted: true, title: '官方非定期重置（手动确认） ↗'};
+                if (e.manual) {
+                    return {
+                        tone: 'manual',
+                        title: formatLine('手动已确认非定期重置 · 剩余{countdown}', {at: e.expires}, nowMs),
+                    };
+                }
+                if (e.phase === 'upcoming_7d') {
+                    return {
+                        url: e.url,
+                        tone: 'upcoming',
+                        title: formatLine(`公共 · ${scope}预计 {date} 重置 · 还剩{countdown} ↗`, e, nowMs),
+                    };
+                }
+                const signal = e.stage === 'planned'
+                    ? '预告到期'
+                    : e.stage === 'confirmed'
+                        ? '信源已确认重置'
+                        : e.rollingOut
+                            ? '正在发放'
+                            : '疑似重置';
                 return {
                     url: e.url,
-                    highlighted: e.phase !== 'pending',
-                    pendingId: e.phase === 'pending' ? e.id : null,
-                    title: `公共 · ${scope}${formatLine(line, e)} ↗`,
+                    tone: 'pending',
+                    title: `公共 · ${scope}${signal} · 请核对 ↗`,
                 };
             });
             if (source || !items.length)
                 items.push({title: `公共 · ${source || '暂无重置公告'}`});
 
-            const signature = JSON.stringify(items);
+            const signature = JSON.stringify({
+                items,
+                active,
+                hasConfirm: Boolean(this._confirmReset),
+            });
             if (signature === entry.signature)
                 continue;
             entry.signature = signature;
             entry.el.replaceChildren();
 
-            for (const {title, url, highlighted, pendingId} of items) {
+            for (const {title, url, tone} of items) {
                 const text = createLabel(title, 'ai-pet-quota-muted');
-                if (highlighted)
-                    text.classList.add('is-highlighted');
+                if (tone)
+                    text.classList.add(`is-reset-${tone}`);
 
                 if (!url) {
                     entry.el.appendChild(text);
@@ -162,15 +177,30 @@ export class QuotaDetails {
                         this._openExternal?.(url);
                 });
                 entry.el.appendChild(button);
+            }
 
-                if (pendingId && this._confirmReset) {
-                    const confirmBtn = document.createElement('button');
-                    confirmBtn.type = 'button';
-                    confirmBtn.className = 'ai-pet-confirm-btn';
-                    confirmBtn.textContent = `我已重置 · 确认 ${id === 'codex' ? 'Codex' : 'Gemini'} 官方非定期重置`;
-                    confirmBtn.addEventListener('click', () => this._confirmReset(id, pendingId));
-                    entry.el.appendChild(confirmBtn);
+            if (this._confirmReset) {
+                const controls = document.createElement('div');
+                controls.className = 'ai-pet-reset-controls';
+
+                const product = id === 'codex' ? 'Codex' : 'Gemini';
+                const confirmBtn = document.createElement('button');
+                confirmBtn.type = 'button';
+                confirmBtn.className = 'ai-pet-confirm-btn';
+                confirmBtn.textContent = `${active ? '再次' : ''}确认 ${product} 官方非定期重置`;
+                confirmBtn.addEventListener('click', () => this._confirmReset(id, false));
+                controls.appendChild(confirmBtn);
+
+                if (active) {
+                    const undoBtn = document.createElement('button');
+                    undoBtn.type = 'button';
+                    undoBtn.className = 'ai-pet-undo-btn';
+                    undoBtn.textContent = '撤销';
+                    undoBtn.addEventListener('click', () => this._confirmReset(id, true));
+                    controls.appendChild(undoBtn);
                 }
+
+                entry.el.appendChild(controls);
             }
         }
     }

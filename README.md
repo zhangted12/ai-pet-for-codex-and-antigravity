@@ -175,13 +175,21 @@ npm run build:both -- --dir
 - **Click-through**: Transparent overlay areas are fully click-through; only pets, cards, and bubbles capture mouse input.
 
 ### System Tray
-- **Left-click tray icon**: Toggle the quota details card.
-- **Hover tray icon**: Live quota summary (e.g., `GPT 85%`, `Gemini 82%`, or `GPT 85% · Gemini 82%`).
-- **Right-click tray menu**: Live summary, Open Quota Details, Hide/Show Pets, Wander Mode, Pet Size (`64px`–`192px`), Refresh Now, Auto Skit / Quiet Skit / Play Skit, Preview States, Launch at Startup (packaged Windows installs), and Quit.
+- **Left-click tray icon**: Toggle the Quota Details panel.
+- **Hover tray icon**: Live quota summary with reset alert indicators (e.g., `GPT 85%`, `Gemini 82%`, `GPT 85% 🔴 · Gemini 82% 🟡`).
+- **Right-click tray menu**: Live summary, Open Quota Details, always-available per-product **Confirm Official Ad-hoc Reset** / **Undo** actions, Hide/Show Pets, Wander Mode, Pet Size (`64px`–`192px`), Refresh Now, Auto Skit / Quiet Skit / Play Skit, Preview States, Launch at Startup (packaged Windows installs), and Quit.
 
 ---
 
-## 6. Local Data Directories & Reset Sources
+## 6. Public Reset Announcements, Manual Confirmation & Local Data
+
+### Public Reset Announcements & Manual Reset Confirmation
+- **Red dot (`🔴`) — Unreviewed public reset report (up to 24h)**: Shown in the tray tooltip/menu header and as highlighted red lines with clickable source links in the Quota Details panel. Public community signals are informational only and **never** auto-celebrate.
+- **Yellow dot (`🟡`) — Scheduled official reset (within 7 days)**: Shown in the tray tooltip/menu header and as yellow countdown/forecast lines in the Quota Details panel. Scheduled forecasts **never** auto-promote to celebrated after ETA (once the scheduled time passes, they appear as an unreviewed red reminder for up to 24 hours).
+- **Always-available Confirm & Undo controls**: Each active product in the current edition has an always-available button — in **both** the System Tray menu and the Quota Details panel — to start or renew a 24-hour manual celebration and dismiss current red reports, **even when no public signal is present**. Clicking **Undo** clears the manual celebration and restores any still-live red reminders.
+- **No impact on personal quotas**: Confirm and Undo only write to `manual-resets.json`. Your personal quotas in `quota.json` and Codex reset cards are never modified or redeemed.
+
+### Local Data Directories (`%LOCALAPPDATA%`)
 
 Each edition stores its data under `%LOCALAPPDATA%`:
 - GPT Only: `%LOCALAPPDATA%\ai-pet-gpt\`
@@ -191,7 +199,7 @@ Each edition stores its data under `%LOCALAPPDATA%`:
 Files inside each directory:
 - `quota.json`: Latest quota snapshot (Schema v1, ISO 8601 UTC timestamps)
 - `resets.json`: Public reset announcements synced every 5 minutes (informational only; sources: [Codex Reset Radar](https://codexreset.today/api/), [NextReset](https://nextreset.org/), [GeminiReset.app](https://geminireset.app/) adapted summaries under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and [OpenTheRank](https://opentherank.com/antigravity-reset/))
-- `manual-resets.json`: Manual "Confirm Reset" records (24-hour celebration, does not modify account quota)
+- `manual-resets.json`: Manual confirmation records (24-hour celebration & dismissed signal IDs; never modifies `quota.json` or Codex reset cards)
 - `ui-state.json`: Home position, pet size, Wander Mode, and skit preferences
 
 ---

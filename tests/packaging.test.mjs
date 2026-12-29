@@ -6,10 +6,14 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+    buildManualResetMenuItems,
     isAllowedExternalUrl,
     resolveAppProtocolPath,
 } from '../electron/utils.js';
+import { FLAVORS } from '../src/shared/flavors.js';
+import { visibleEvents } from '../src/shared/resetLines.js';
 import { PetSprite } from '../src/renderer/petSprite.js';
+import { QuotaDetails } from '../src/renderer/quotaView.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WINDOWS_DIR = path.resolve(__dirname, '..');
@@ -20,7 +24,7 @@ const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function collectFiles(dir, predicate, out = []) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === 'dist')
+        if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'windows' || entry.name === '.git')
             continue;
         const full = path.join(dir, entry.name);
         if (entry.isDirectory())
@@ -29,6 +33,54 @@ function collectFiles(dir, predicate, out = []) {
             out.push(full);
     }
     return out.sort();
+}
+
+function createDomStub() {
+    const makeEl = tag => {
+        const el = {
+            tagName: tag.toUpperCase(),
+            type: '',
+            className: '',
+            textContent: '',
+            hidden: false,
+            tabIndex: 0,
+            dataset: {},
+            style: {},
+            children: [],
+            listeners: new Map(),
+            classList: {
+                _set: new Set(),
+                toggle(name, force) {
+                    if (force === undefined) {
+                        if (this._set.has(name)) this._set.delete(name);
+                        else this._set.add(name);
+                    } else if (force) {
+                        this._set.add(name);
+                    } else {
+                        this._set.delete(name);
+                    }
+                },
+                add(name) { this._set.add(name); },
+                remove(name) { this._set.delete(name); },
+                contains(name) { return this._set.has(name); },
+            },
+            setAttribute() {},
+            appendChild(child) { this.children.push(child); return child; },
+            replaceChildren(...nodes) { this.children = [...nodes]; },
+            addEventListener(type, fn) {
+                const list = this.listeners.get(type) ?? [];
+                list.push(fn);
+                this.listeners.set(type, list);
+            },
+            click() {
+                for (const fn of this.listeners.get('click') ?? [])
+                    fn();
+            },
+            remove() {},
+        };
+        return el;
+    };
+    return { createElement: makeEl };
 }
 
 test('assets/rig.json and all codex & antigravity PNGs are valid (and match Linux assets when present)', () => {
@@ -64,26 +116,22 @@ test('flavor icons have valid PNG and multi-resolution Windows ICO binary header
     const iconsDir = path.join(WIN_ASSETS_DIR, 'icons');
 
     for (const flavor of ['gpt', 'gemini', 'both']) {
-        // Tray PNG check
         const pngPath = path.join(iconsDir, `tray-${flavor}.png`);
         assert.ok(fs.existsSync(pngPath), `Missing ${pngPath}`);
         const pngBuf = fs.readFileSync(pngPath);
         assert.ok(pngBuf.length > 100);
         assert.ok(pngBuf.subarray(0, 8).equals(PNG_SIG), `tray-${flavor}.png must have PNG signature`);
-        const pngW = pngBuf.readUInt32BE(16);
-        const pngH = pngBuf.readUInt32BE(20);
-        assert.equal(pngW, 64);
-        assert.equal(pngH, 64);
+        assert.equal(pngBuf.readUInt32BE(16), 64);
+        assert.equal(pngBuf.readUInt32BE(20), 64);
 
-        // Windows ICO binary header & directory entry check
         const icoPath = path.join(iconsDir, `app-${flavor}.ico`);
         assert.ok(fs.existsSync(icoPath), `Missing ${icoPath}`);
         const ico = fs.readFileSync(icoPath);
         assert.ok(ico.length > 6 + 16);
-        assert.equal(ico.readUInt16LE(0), 0, 'ICO reserved field must be 0');
-        assert.equal(ico.readUInt16LE(2), 1, 'ICO type field must be 1 (ICON)');
+        assert.equal(ico.readUInt16LE(0), 0);
+        assert.equal(ico.readUInt16LE(2), 1);
         const count = ico.readUInt16LE(4);
-        assert.ok(count >= 1, `app-${flavor}.ico must contain at least 1 icon image`);
+        assert.ok(count >= 1);
 
         for (let i = 0; i < count; i += 1) {
             const entryOffset = 6 + i * 16;
@@ -92,14 +140,14 @@ test('flavor icons have valid PNG and multi-resolution Windows ICO binary header
             const bpp = ico.readUInt16LE(entryOffset + 6);
             const bytesInRes = ico.readUInt32LE(entryOffset + 8);
             const imageOffset = ico.readUInt32LE(entryOffset + 12);
-            assert.equal(width, height, 'ICO entry must be square');
-            assert.equal(bpp, 32, 'ICO entry must be 32bpp');
-            assert.ok(imageOffset + bytesInRes <= ico.length, 'ICO payload must stay within file bounds');
+            assert.equal(width, height);
+            assert.equal(bpp, 32);
+            assert.ok(imageOffset + bytesInRes <= ico.length);
             const payload = ico.subarray(imageOffset, imageOffset + bytesInRes);
             if (width >= 256) {
-                assert.ok(payload.subarray(0, 8).equals(PNG_SIG), '256px ICO frame must be embedded PNG');
+                assert.ok(payload.subarray(0, 8).equals(PNG_SIG));
             } else {
-                assert.equal(payload.readUInt32LE(0), 40, 'BMP DIB frame must start with 40-byte BITMAPINFOHEADER');
+                assert.equal(payload.readUInt32LE(0), 40);
                 assert.equal(payload.readInt32LE(4), width);
                 assert.equal(payload.readInt32LE(8), height * 2);
             }
@@ -107,7 +155,7 @@ test('flavor icons have valid PNG and multi-resolution Windows ICO binary header
     }
 });
 
-test('windows/package.json defines ESM, zero runtime deps, and all required 3-flavor scripts', () => {
+test('package.json defines ESM, zero runtime deps, and all required 3-flavor scripts', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(WINDOWS_DIR, 'package.json'), 'utf8'));
     assert.equal(pkg.type, 'module');
     assert.equal(pkg.main, 'electron/main.js');
@@ -131,7 +179,7 @@ test('windows/package.json defines ESM, zero runtime deps, and all required 3-fl
     }
 });
 
-test('electron/utils.js enforces app:// path-traversal protection and https://-only openExternal', () => {
+test('electron/utils.js enforces app:// path-traversal protection, https://-only openExternal, and tray manual reset menu items', () => {
     const okHtml = resolveAppProtocolPath('app://local/src/renderer/index.html', WINDOWS_DIR);
     assert.equal(okHtml.ok, true);
     assert.equal(okHtml.filePath, path.join(WINDOWS_DIR, 'src', 'renderer', 'index.html'));
@@ -164,11 +212,44 @@ test('electron/utils.js enforces app:// path-traversal protection and https://-o
     ]) {
         assert.equal(isAllowedExternalUrl(badExt), false, `Must reject external URL ${badExt}`);
     }
+
+    // buildManualResetMenuItems across gpt, gemini, and both flavors
+    const now = 1_798_000_000;
+    const calls = [];
+    const onConfirm = (id, undo) => calls.push([id, undo]);
+    const activeManual = { id: 'm1', manual: true, at: now, expires: now + 86400, phase: 'just_reset_24h' };
+
+    const gptInactive = buildManualResetMenuItems(FLAVORS.gpt, {}, { visibleEvents, onConfirm, now: now * 1000 });
+    assert.deepEqual(gptInactive.map(i => i.label), ['确认 Codex 官方非定期重置']);
+    gptInactive[0].click();
+    assert.deepEqual(calls.at(-1), ['codex', false]);
+
+    const geminiActive = buildManualResetMenuItems(
+        FLAVORS.gemini,
+        { antigravity: { events: [activeManual] } },
+        { visibleEvents, onConfirm, now: now * 1000 },
+    );
+    assert.deepEqual(geminiActive.map(i => i.label), ['再次确认 Gemini 官方非定期重置', '撤销 Gemini 手动重置标记']);
+    geminiActive[0].click();
+    assert.deepEqual(calls.at(-1), ['antigravity', false]);
+    geminiActive[1].click();
+    assert.deepEqual(calls.at(-1), ['antigravity', true]);
+
+    const bothMixed = buildManualResetMenuItems(
+        FLAVORS.both,
+        { codex: { events: [activeManual] }, antigravity: { events: [] } },
+        { visibleEvents, onConfirm, now: now * 1000 },
+    );
+    assert.deepEqual(bothMixed.map(i => i.label), [
+        '再次确认 Codex 官方非定期重置',
+        '撤销 Codex 手动重置标记',
+        '确认 Gemini 官方非定期重置',
+    ]);
 });
 
-test('node --check succeeds on every .js/.cjs/.mjs file under windows/ and zero GNOME imports remain', () => {
+test('node --check succeeds on every tracked .js/.cjs/.mjs file and zero GNOME imports remain', () => {
     const files = collectFiles(WINDOWS_DIR, f => /\.(?:js|cjs|mjs)$/.test(f));
-    assert.ok(files.length >= 20, `Expected at least 20 JS files under windows/, found ${files.length}`);
+    assert.ok(files.length >= 20, `Expected at least 20 JS files, found ${files.length}`);
 
     for (const file of files) {
         execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
@@ -179,40 +260,89 @@ test('node --check succeeds on every .js/.cjs/.mjs file under windows/ and zero 
     }
 });
 
-test('PetSprite implements full behavior contract with windows/assets/rig.json', () => {
-    const rig = JSON.parse(fs.readFileSync(path.join(WIN_ASSETS_DIR, 'rig.json'), 'utf8'));
-
-    // Minimal DOM stub to instantiate PetSprite in Node.js and verify every contract method
-    const makeEl = tag => ({
-        tagName: tag.toUpperCase(),
-        className: '',
-        tabIndex: 0,
-        dataset: {},
-        style: {},
-        children: [],
-        classList: {
-            _set: new Set(),
-            toggle(name, force) {
-                if (force === undefined) {
-                    if (this._set.has(name)) this._set.delete(name);
-                    else this._set.add(name);
-                } else if (force) {
-                    this._set.add(name);
-                } else {
-                    this._set.delete(name);
-                }
-            },
-            add(name) { this._set.add(name); },
-            remove(name) { this._set.delete(name); },
-            contains(name) { return this._set.has(name); },
-        },
-        setAttribute() {},
-        appendChild(child) { this.children.push(child); return child; },
-        remove() {},
-    });
-
+test('QuotaDetails renders fd27d02 reset tones, links, and always-available Confirm/Undo controls', () => {
     const prevDocument = globalThis.document;
-    globalThis.document = { createElement: makeEl };
+    globalThis.document = createDomStub();
+    try {
+        const confirmedCalls = [];
+        const openedUrls = [];
+        const details = new QuotaDetails({
+            confirmReset: (id, undo) => confirmedCalls.push([id, undo]),
+            openExternal: url => openedUrls.push(url),
+        });
+
+        const nowSec = 1_798_000_000;
+        const providers = [{
+            id: 'codex',
+            label: 'Codex',
+            status: 'ok',
+            error: null,
+            planType: 'plus',
+            windows: [],
+        }];
+        details.render(providers);
+
+        // Even with NO public signals, Confirm button is always available and Undo is absent
+        details.updateResets({ codex: { events: [], source_status: { sources: ['test'], errors: [] } } });
+        details.tick(nowSec * 1000);
+        const linksEl = details.element.children.find(c => c.className === 'ai-pet-quota-links');
+        const controls0 = linksEl.children.find(c => c.className === 'ai-pet-reset-controls');
+        assert.ok(controls0, 'Confirm control row must always render');
+        assert.equal(controls0.children.length, 1);
+        assert.equal(controls0.children[0].textContent, '确认 Codex 官方非定期重置');
+        controls0.children[0].click();
+        assert.deepEqual(confirmedCalls.at(-1), ['codex', false]);
+
+        // Render manual (blue, no link) + upcoming_7d (yellow link) + pending confirmed (red link)
+        const manualEv = { id: 'm1', manual: true, at: nowSec, expires: nowSec + 86400, phase: 'just_reset_24h' };
+        const planEv = {
+            id: 'p1', posts: ['p1'], url: 'https://x.com/thsottiaux/status/1',
+            at: nowSec + 90000, expires: nowSec + 176400, stage: 'planned', phase: 'upcoming_7d',
+        };
+        const redEv = {
+            id: 'r1', posts: ['r1'], url: 'https://x.com/thsottiaux/status/2',
+            at: nowSec - 60, expires: nowSec + 86340, stage: 'confirmed', phase: 'pending',
+        };
+        details.updateResets({
+            codex: {
+                events: [manualEv, planEv, redEv],
+                handled: [],
+                source_status: { sources: ['test'], errors: [] },
+            },
+        });
+        details.tick(nowSec * 1000);
+
+        const manualLabel = linksEl.children.find(c => c.classList.contains('is-reset-manual'));
+        assert.ok(manualLabel && manualLabel.textContent.startsWith('手动已确认非定期重置 · 剩余'));
+
+        const linkButtons = linksEl.children.filter(c => c.className === 'ai-pet-quota-link-btn');
+        assert.equal(linkButtons.length, 2);
+        assert.ok(linkButtons[0].children[0].classList.contains('is-reset-upcoming'));
+        assert.ok(linkButtons[1].children[0].classList.contains('is-reset-pending'));
+        assert.ok(linkButtons[1].children[0].textContent.includes('信源已确认重置 · 请核对 ↗'));
+        linkButtons[1].click();
+        assert.equal(openedUrls.at(-1), 'https://x.com/thsottiaux/status/2');
+
+        const controlsActive = linksEl.children.find(c => c.className === 'ai-pet-reset-controls');
+        assert.equal(controlsActive.children.length, 2);
+        assert.equal(controlsActive.children[0].textContent, '再次确认 Codex 官方非定期重置');
+        assert.equal(controlsActive.children[1].textContent, '撤销');
+        controlsActive.children[1].click();
+        assert.deepEqual(confirmedCalls.at(-1), ['codex', true]);
+
+        details.destroy();
+    } finally {
+        if (prevDocument === undefined)
+            delete globalThis.document;
+        else
+            globalThis.document = prevDocument;
+    }
+});
+
+test('PetSprite implements full behavior contract with assets/rig.json', () => {
+    const rig = JSON.parse(fs.readFileSync(path.join(WIN_ASSETS_DIR, 'rig.json'), 'utf8'));
+    const prevDocument = globalThis.document;
+    globalThis.document = createDomStub();
     try {
         for (const id of ['codex', 'antigravity']) {
             const sprite = new PetSprite(id, { size: 104, joints: rig[id] });

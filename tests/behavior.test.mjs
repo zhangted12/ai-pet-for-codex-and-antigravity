@@ -10,6 +10,7 @@ import {
     percentText,
     petMood,
     quotaCardProvider,
+    resetDots,
     resetText,
     summary,
     unavailableProviders,
@@ -142,7 +143,7 @@ function createMockSprite(id, { x = 100, y = 500, mood = 'idle', size = 104, vis
     };
 }
 
-test('quotaLogic: summary, mood, resetText, card filtering for 1-pet and 2-pet flavors', () => {
+test('quotaLogic: summary with red/yellow dots, mood, resetText, card filtering, effectiveResets for 1-pet and 2-pet flavors', () => {
     const codexOk = makeProvider('codex', 85, 70);
     const geminiOk = makeProvider('antigravity', 82, 90);
     const codexLow = makeProvider('codex', 24, 90);
@@ -154,6 +155,38 @@ test('quotaLogic: summary, mood, resetText, card filtering for 1-pet and 2-pet f
     assert.equal(summary([geminiOk]), 'Gemini 82%');
     assert.equal(summary([codexOk, geminiOk]), 'GPT 85%  ·  Gemini 82%');
     assert.equal(summary(unavailableProviders(['codex'])), 'GPT —');
+
+    // Summary with announcements (red / yellow dots) for 1-pet and 2-pet flavors
+    const now = 1_700_000_000;
+    const pendingSig = {
+        id: 'sig-1', posts: ['sig-1'], url: 'https://x.com/thsottiaux/status/1',
+        at: now - 60, expires: now + 86340, stage: 'confirmed', phase: 'pending',
+    };
+    const upcomingSig = {
+        id: 'plan-1', posts: ['plan-1'], url: 'https://x.com/_mohansolo/status/2',
+        at: now + 3600, expires: now + 90000, stage: 'planned', phase: 'upcoming_7d',
+    };
+    const announcements = {
+        codex: { events: [pendingSig], handled: [] },
+        antigravity: { events: [upcomingSig], handled: [] },
+    };
+
+    assert.deepEqual(resetDots(announcements.codex, now * 1000), { red: true, yellow: false });
+    assert.deepEqual(resetDots(announcements.antigravity, now * 1000), { red: false, yellow: true });
+    assert.deepEqual(resetDots({ events: [pendingSig, upcomingSig], handled: [] }, now * 1000), { red: true, yellow: true });
+    assert.deepEqual(resetDots({ events: [pendingSig], handled: ['sig-1'] }, now * 1000), { red: false, yellow: false });
+
+    assert.equal(summary([codexOk], announcements, now * 1000), 'GPT 85% 🔴');
+    assert.equal(summary([geminiOk], announcements, now * 1000), 'Gemini 82% 🟡');
+    assert.equal(summary([codexOk, geminiOk], announcements, now * 1000), 'GPT 85% 🔴  ·  Gemini 82% 🟡');
+    assert.equal(
+        summary([codexOk], { codex: { events: [pendingSig, upcomingSig], handled: [] } }, now * 1000),
+        'GPT 85% 🔴 🟡',
+    );
+    assert.equal(
+        summary([codexOk], { codex: { events: [pendingSig], handled: ['sig-1'] } }, now * 1000),
+        'GPT 85%',
+    );
 
     assert.equal(fiveHourRemaining(geminiOk), 82);
     assert.equal(lowRemaining(codexWeeklyLow), 10);
@@ -167,7 +200,6 @@ test('quotaLogic: summary, mood, resetText, card filtering for 1-pet and 2-pet f
     assert.equal(geminiCard.label, 'Gemini');
     assert.ok(geminiCard.windows.every(w => /^gemini\b/i.test(w.label)));
 
-    const now = 1_700_000_000;
     assert.equal(percentText(null), '—');
     assert.equal(percentText(84.6), '85%');
     assert.equal(resetText(null, now), 'Reset time unavailable');
@@ -185,21 +217,32 @@ test('quotaLogic: summary, mood, resetText, card filtering for 1-pet and 2-pet f
     assert.equal(parsed.length, 1);
     assert.equal(parsed[0].id, 'codex');
 
-    // effectiveResets respects providerIds & 24h manual expiry
+    // effectiveResets (fd27d02): tracks handled IDs, filters public new_events to upcoming_7d, surfaces only latest manual record
     const pending = {
         id: '123', posts: ['123'], url: 'https://x.com/_mohansolo/status/123',
         author: '@_mohansolo', at: now, expires: now + 3600, stage: 'pending', phase: 'pending',
     };
     const record = {
-        provider: 'antigravity', eventId: '123', confirmedAt: now,
-        posts: ['123'], url: pending.url, author: pending.author,
+        provider: 'antigravity', eventId: 'manual-uuid-1', confirmedAt: now,
+        handledIds: ['123'],
     };
     const eff = effectiveResets({
-        antigravity: { state: 'normal', events: [pending], new_events: [] },
+        antigravity: { state: 'normal', events: [pending], new_events: [pending] },
     }, [record], record, now, ['antigravity']);
     assert.equal(eff.antigravity.state, 'just_reset_24h');
+    assert.deepEqual(eff.antigravity.handled, ['123']);
     assert.equal(eff.antigravity.new_events.length, 1);
     assert.equal(eff.antigravity.events[0].manual, true);
+    // Original pending event remains in raw events array, but visibleEvents suppresses it via handled
+    assert.equal(visibleEvents(eff.antigravity, now * 1000).filter(e => e.phase === 'pending').length, 0);
+
+    // Public non-upcoming_7d new_events are dropped when not clicked
+    const effNoClick = effectiveResets({
+        antigravity: { state: 'normal', events: [pending], new_events: [pending, upcomingSig] },
+    }, [], null, now, ['antigravity']);
+    assert.deepEqual(effNoClick.antigravity.new_events.map(e => e.id), ['plan-1']);
+
+    // Manual confirmation expires at exact 24h boundary
     const expired = effectiveResets({
         antigravity: { state: 'normal', events: [], new_events: [] },
     }, [record], null, now + 86400, ['antigravity']);
@@ -207,19 +250,28 @@ test('quotaLogic: summary, mood, resetText, card filtering for 1-pet and 2-pet f
     assert.equal(expired.antigravity.events.length, 0);
 });
 
-test('resetLines parity with tests/resetLines.js and tests/resetCards.js plus solo skits', () => {
+test('resetLines parity with fd27d02 tests/resetLines.js and tests/resetCards.js plus solo skits', () => {
     const now = Math.floor(Date.now() / 1000);
-    const done = { id: '1', at: now, phase: 'just_reset_24h', expires: now + 86400, author: '@thsottiaux' };
-    const plan = { id: '2', at: now + 90000, phase: 'upcoming_7d', expires: now + 176400 };
+    const done = { id: '1', manual: true, at: now, phase: 'just_reset_24h', expires: now + 86400, author: '@thsottiaux' };
+    const publicJustReset = { id: 'pub-1', posts: ['pub-1'], at: now, phase: 'just_reset_24h', expires: now + 86400 };
+    const plan = { id: '2', posts: [], at: now + 90000, phase: 'upcoming_7d', expires: now + 176400 };
 
     assert.equal(visibleEvents({ events: [done] }, done.expires * 1000).length, 0);
     assert.equal(visibleEvents({ events: [plan] }, plan.at * 1000)[0].phase, 'pending');
+    // Older cache public just_reset_24h is demoted to pending, not activeEvent
+    assert.equal(visibleEvents({ events: [publicJustReset] }, now * 1000)[0].phase, 'pending');
+    assert.equal(activeEvent({ events: [publicJustReset] }, now * 1000), undefined);
+    // Handled signal is hidden from visibleEvents
+    assert.equal(visibleEvents({ events: [publicJustReset], handled: ['pub-1'] }, now * 1000).length, 0);
     assert.equal(activeEvent({ events: [{ ...plan, phase: 'pending' }] }), undefined);
-    assert.equal(activeEvent({ events: [done, plan] }), plan);
+    // Manual celebration takes priority over forecast
+    assert.equal(activeEvent({ events: [done, plan] }), done);
     assert.equal(formatLine('{countdown}', plan, now * 1000), '1天1小时');
     assert.equal(skit(null, null), null);
     assert.equal(skit(done, plan)[0], 'antigravity');
 
+    // Author-neutral bursts (fd27d02)
+    assert.ok(!bursts.codex[0].includes('Tibo'), 'Codex burst must be author-neutral');
     for (const id of ['codex', 'antigravity']) {
         assert.equal(bursts[id].length, 2);
         assert.equal(daily[id].length, 2);
@@ -351,7 +403,7 @@ test('PetWalker works in 2-pet mode (clamping, non-overlap, sleeping pass, meeti
     walker.destroy();
 });
 
-test('PetDirector works in 1-pet solo mode for both gpt and gemini without partner crashes', () => {
+test('PetDirector works in 1-pet solo mode for both gpt and gemini (fd27d02 alert rules, no partner crashes)', () => {
     for (const id of ['codex', 'antigravity']) {
         let clock = 1000;
         const nowSec = Math.floor(Date.now() / 1000);
@@ -385,17 +437,47 @@ test('PetDirector works in 1-pet solo mode for both gpt and gemini without partn
         assert.equal(spoken.at(-1)[0], id);
         director._finish();
 
-        // Solo reset alert (queued behind active skit)
-        const resetEvent = {
-            id: 'evt-1', at: nowSec, phase: 'just_reset_24h', expires: nowSec + 86400, author: '@_mohansolo',
+        // Public non-manual just_reset_24h must NEVER queue an alert (fd27d02)
+        const publicEvent = {
+            id: 'pub-1', posts: ['pub-1'], at: nowSec, phase: 'just_reset_24h', expires: nowSec + 86400,
+        };
+        const beforePublic = spoken.length;
+        director.updateResets({ [id]: { events: [publicEvent], new_events: [publicEvent] } }, true);
+        assert.equal(spoken.length, beforePublic, 'Public non-manual signal must never burst');
+
+        // Manual reset alert (queued behind active skit) fires and uses bursts pool
+        const manualEvent = {
+            id: 'man-1', manual: true, at: nowSec, phase: 'just_reset_24h', expires: nowSec + 86400,
         };
         director.playSkit();
         const beforeAlert = spoken.length;
-        director.updateResets({ [id]: { events: [resetEvent], new_events: [resetEvent] } }, true);
+        director.updateResets({ [id]: { events: [manualEvent], new_events: [manualEvent] } }, true);
         assert.equal(spoken.length, beforeAlert, 'Reset alert waits while busy');
         director._finish();
         assert.equal(spoken.length, beforeAlert + 1);
         assert.equal(spoken.at(-1)[0], id);
+        assert.ok(bursts[id].includes(spoken.at(-1)[1]));
+        director._finish();
+
+        // Under quietSkit: manual still fires, upcoming_7d does NOT fire
+        director.setQuietSkit(true);
+        const upcomingEvent = {
+            id: 'plan-1', posts: [], at: nowSec + 90000, phase: 'upcoming_7d', expires: nowSec + 176400,
+        };
+        const beforeQuiet = spoken.length;
+        director.updateResets({ [id]: { events: [upcomingEvent], new_events: [upcomingEvent] } }, true);
+        assert.equal(spoken.length, beforeQuiet, 'upcoming_7d must not speak under quietSkit');
+        const manual2 = { id: 'man-2', manual: true, at: nowSec, phase: 'just_reset_24h', expires: nowSec + 86400 };
+        director.updateResets({ [id]: { events: [manual2], new_events: [manual2] } }, true);
+        assert.equal(spoken.length, beforeQuiet + 1, 'manual reset must speak even under quietSkit');
+        director._finish();
+
+        // With quietSkit off: upcoming_7d fires forecast
+        director.setQuietSkit(false);
+        const beforeForecast = spoken.length;
+        director.updateResets({ [id]: { events: [upcomingEvent], new_events: [upcomingEvent] } }, true);
+        assert.equal(spoken.length, beforeForecast + 1);
+        assert.equal(spoken.at(-1)[1], formatLine(forecasts[id], upcomingEvent, nowSec * 1000));
         director._finish();
 
         // Solo quota renewal celebration

@@ -4,8 +4,11 @@ import {resolveFlavor} from '../shared/flavors.js';
 import {
     fiveHourRemaining,
     lowRemaining,
+    percentText,
     petMood,
     quotaCardProvider,
+    resetDots,
+    summary,
     unavailableProviders,
 } from '../shared/quotaLogic.js';
 import {PetSprite} from './petSprite.js';
@@ -129,6 +132,8 @@ class PetOverlayApp {
         this._sprites = new Map();
         this._bubbles = new Map();
         this._providers = new Map();
+        this._displayedProviders = [];
+        this._announcements = {};
         this._liveProviders = [];
         this._previewName = null;
         this._previewResetTimer = null;
@@ -153,6 +158,7 @@ class PetOverlayApp {
         this._panelDetails = null;
         this._cardEl = null;
         this._panelEl = null;
+        this._panelSummaryEl = null;
         this._refreshBtn = null;
 
         this._tickTimer = null;
@@ -278,11 +284,11 @@ class PetOverlayApp {
     }
 
     _buildCardAndPanel() {
-        const confirmReset = async (providerId, eventId) => {
+        const confirmReset = async (providerId, undo = false) => {
             try {
-                await this._api.confirmReset(providerId, eventId);
+                await this._api.confirmReset(providerId, Boolean(undo));
             } catch (error) {
-                console.error('[renderer] Failed to confirm reset:', error);
+                console.error('[renderer] Failed to update manual reset state:', error);
             }
         };
         const openExternal = url => {
@@ -340,11 +346,15 @@ class PetOverlayApp {
         header.appendChild(title);
         header.appendChild(actions);
 
+        this._panelSummaryEl = document.createElement('div');
+        this._panelSummaryEl.className = 'ai-pet-quota-panel-summary ai-pet-panel-label is-hidden';
+
         const body = document.createElement('div');
         body.className = 'ai-pet-quota-panel-body';
         body.appendChild(this._panelDetails.element);
 
         this._panelEl.appendChild(header);
+        this._panelEl.appendChild(this._panelSummaryEl);
         this._panelEl.appendChild(body);
         this._stage.appendChild(this._panelEl);
     }
@@ -551,6 +561,7 @@ class PetOverlayApp {
 
     _applyQuotaProviders(providers) {
         const list = Array.isArray(providers) ? providers : [];
+        this._displayedProviders = list;
         this._providers.clear();
         const moods = {};
 
@@ -568,22 +579,93 @@ class PetOverlayApp {
         }
 
         this._panelDetails.render(list);
+        this._refreshPanelSummary();
         this._syncCard();
         this._director.updateMoods(moods, this._providers.get('codex')?.resetCards ?? null);
     }
 
     _applyResets(providers, announce) {
         const map = providers && typeof providers === 'object' ? providers : {};
+        this._announcements = map;
         this._cardDetails.updateResets(map);
         this._panelDetails.updateResets(map);
+        this._refreshPanelSummary();
         this._director.updateResets(map, announce);
         if (!this._cardEl.classList.contains('is-hidden'))
             this._positionCard();
     }
 
     _tick() {
-        this._cardDetails.tick();
-        this._panelDetails.tick();
+        const nowMs = Date.now();
+        this._cardDetails.tick(nowMs);
+        this._panelDetails.tick(nowMs);
+        this._refreshPanelSummary(nowMs);
+        if (!this._cardEl.classList.contains('is-hidden'))
+            this._positionCard();
+    }
+
+    _refreshPanelSummary(nowMs = Date.now()) {
+        if (!this._panelSummaryEl)
+            return;
+        const providers = this._displayedProviders.filter(Boolean);
+        if (!providers.length) {
+            this._panelSummaryEl.classList.add('is-hidden');
+            this._panelSummaryEl.replaceChildren();
+            return;
+        }
+
+        this._panelSummaryEl.classList.remove('is-hidden');
+        this._panelSummaryEl.setAttribute(
+            'aria-label',
+            summary(providers, this._announcements, nowMs),
+        );
+
+        const nodes = [];
+        providers.forEach((provider, index) => {
+            if (index > 0) {
+                const sep = document.createElement('span');
+                sep.className = 'ai-pet-summary-sep';
+                sep.textContent = '·';
+                nodes.push(sep);
+            }
+
+            const item = document.createElement('span');
+            item.className = 'ai-pet-summary-item';
+
+            const shortLabel = provider.id === 'codex'
+                ? 'GPT'
+                : provider.id === 'antigravity'
+                    ? 'Gemini'
+                    : (provider.label ?? provider.id);
+            const text = document.createElement('span');
+            text.textContent = `${shortLabel} ${percentText(fiveHourRemaining(provider))}`;
+            item.appendChild(text);
+
+            const dots = resetDots(this._announcements?.[provider.id], nowMs);
+            if (dots?.red) {
+                const dot = document.createElement('span');
+                dot.className = 'ai-pet-status-dot ai-pet-status-dot-red';
+                dot.title = '有待核对的公共重置信号';
+                item.appendChild(dot);
+            }
+            if (dots?.yellow) {
+                const dot = document.createElement('span');
+                dot.className = 'ai-pet-status-dot ai-pet-status-dot-yellow';
+                dot.title = '7 天内有官方重置预告';
+                item.appendChild(dot);
+            }
+
+            nodes.push(item);
+        });
+
+        if (this._previewName) {
+            const tag = document.createElement('span');
+            tag.className = 'ai-pet-summary-preview';
+            tag.textContent = '(Preview)';
+            nodes.push(tag);
+        }
+
+        this._panelSummaryEl.replaceChildren(...nodes);
     }
 
     async _triggerRefresh() {
@@ -610,8 +692,11 @@ class PetOverlayApp {
     _setPanelOpen(open) {
         this._panelOpen = Boolean(open);
         this._panelEl.classList.toggle('is-hidden', !this._panelOpen);
-        if (this._panelOpen)
-            this._panelDetails.tick();
+        if (this._panelOpen) {
+            const nowMs = Date.now();
+            this._panelDetails.tick(nowMs);
+            this._refreshPanelSummary(nowMs);
+        }
         this._positionBubbles();
         this._refreshHitTest();
     }

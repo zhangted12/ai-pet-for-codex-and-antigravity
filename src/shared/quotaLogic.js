@@ -1,4 +1,4 @@
-import {activeEvent} from './resetLines.js';
+import {activeEvent, visibleEvents} from './resetLines.js';
 
 export const LABELS = {codex: 'Codex', antigravity: 'Antigravity'};
 export const FIVE_HOUR_MINUTES = 300;
@@ -71,30 +71,24 @@ export function effectiveResets(raw, records = [], clicked = null, now = Date.no
         if (!state)
             continue;
         const local = records.filter(r => r.provider === id);
-        const matches = e => local.some(r => r.eventId === e.id ||
-            r.posts.some(post => (e.posts ?? []).includes(post)));
-        const events = (state.events ?? []).filter(e => !matches(e));
-        const fresh = clicked ? [] : (state.new_events ?? []).filter(e => !matches(e));
-        for (const r of local) {
-            if (now >= r.confirmedAt + DAY)
-                continue;
+        const handled = local.flatMap(r => r.handledIds ?? [r.eventId, ...(r.posts ?? [])]);
+        const events = [...(state.events ?? [])];
+        const fresh = clicked ? [] : (state.new_events ?? []).filter(e => e.phase === 'upcoming_7d');
+        const last = local.at(-1);
+        if (last && now < last.confirmedAt + DAY) {
             const event = {
-                id: r.eventId,
-                posts: r.posts,
-                url: r.url,
-                author: r.author,
-                at: r.confirmedAt,
-                expires: r.confirmedAt + DAY,
+                id: last.eventId,
+                at: last.confirmedAt,
+                expires: last.confirmedAt + DAY,
                 phase: 'just_reset_24h',
-                stage: 'confirmed',
                 manual: true,
             };
             events.unshift(event);
-            if (r === clicked)
+            if (last === clicked)
                 fresh.push(event);
         }
-        const current = activeEvent({events}, now * 1000);
-        result[id] = {...state, state: current?.phase ?? 'normal', events, new_events: fresh};
+        const current = activeEvent({events, handled}, now * 1000);
+        result[id] = {...state, handled, state: current?.phase ?? 'normal', events, new_events: fresh};
     }
     return result;
 }
@@ -150,14 +144,30 @@ export function quotaCardProvider(provider) {
         : {...provider, label: 'Gemini', windows: geminiWindows(provider)};
 }
 
-export function summary(providers) {
+export function resetDots(state, now = Date.now()) {
+    const rows = visibleEvents(state, now);
+    return {
+        red: rows.some(e => e.phase === 'pending'),
+        yellow: rows.some(e => e.phase === 'upcoming_7d'),
+    };
+}
+
+function summaryDots(state, now) {
+    if (!state)
+        return '';
+    const {red, yellow} = resetDots(state, now);
+    return `${red ? ' 🔴' : ''}${yellow ? ' 🟡' : ''}`;
+}
+
+export function summary(providers, announcements = null, now = Date.now()) {
     if (!Array.isArray(providers) || !providers.length)
         return '';
     return providers
         .filter(Boolean)
         .map(provider => {
             const label = SUMMARY_LABELS[provider.id] ?? provider.label ?? provider.id;
-            return `${label} ${percentText(fiveHourRemaining(provider))}`;
+            const dots = announcements ? summaryDots(announcements[provider.id], now) : '';
+            return `${label} ${percentText(fiveHourRemaining(provider))}${dots}`;
         })
         .join('  ·  ');
 }

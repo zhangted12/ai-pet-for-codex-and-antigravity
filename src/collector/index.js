@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { resolveFlavor } from '../shared/flavors.js';
@@ -42,19 +43,22 @@ function visibleResetEvents(state, nowMs) {
     for (const event of state?.events ?? []) {
         if (nowMs >= event.expires * 1000 || event.phase === 'normal')
             continue;
-        if (event.phase === 'upcoming_7d' && nowMs >= event.at * 1000)
-            rows.push({ ...event, phase: 'pending' });
-        else
+        if (event.manual || (event.phase === 'upcoming_7d' && nowMs < event.at * 1000)) {
             rows.push(event);
+            continue;
+        }
+        // Older collector caches may still call a public signal just_reset_24h.
+        if (nowMs >= event.at * 1000 && nowMs < (event.at + DAY) * 1000 &&
+            ![event.id, ...(event.posts ?? [])].some(id => state.handled?.includes(id))) {
+            rows.push({ ...event, phase: 'pending' });
+        }
     }
     return rows;
 }
 
 function activeResetEvent(state, nowMs) {
     const rows = visibleResetEvents(state, nowMs);
-    return rows.find(e => e.manual)
-        ?? rows.find(e => e.phase === 'upcoming_7d')
-        ?? rows.find(e => e.phase === 'just_reset_24h');
+    return rows.find(e => e.manual) ?? rows.find(e => e.phase === 'upcoming_7d');
 }
 
 /**
@@ -68,34 +72,28 @@ export function computeEffectiveResets(raw, records, clicked, nowSec, providerId
     for (const id of ids) {
         const state = raw?.[id] ?? createEmptyResetState();
         const local = records.filter(r => r.provider === id);
-        const matches = e => local.some(r => r.eventId === e.id ||
-            (Array.isArray(r.posts) && Array.isArray(e.posts) && r.posts.some(post => e.posts.includes(post))));
+        const handled = local.flatMap(r => Array.isArray(r.handledIds) ? r.handledIds : []);
+        const events = [...(state.events ?? [])];
+        const fresh = clicked ? [] : (state.new_events ?? []).filter(e => e.phase === 'upcoming_7d');
 
-        const events = (state.events ?? []).filter(e => !matches(e));
-        const fresh = clicked ? [] : (state.new_events ?? []).filter(e => !matches(e));
-
-        for (const r of local) {
-            if (nowSec >= r.confirmedAt + DAY)
-                continue;
+        const last = local.at(-1);
+        if (last && nowSec < last.confirmedAt + DAY) {
             const event = {
-                id: r.eventId,
-                posts: Array.isArray(r.posts) ? [...r.posts] : [],
-                url: r.url,
-                author: r.author ?? null,
-                at: r.confirmedAt,
-                expires: r.confirmedAt + DAY,
+                id: last.eventId,
+                at: last.confirmedAt,
+                expires: last.confirmedAt + DAY,
                 phase: 'just_reset_24h',
-                stage: 'confirmed',
                 manual: true,
             };
             events.unshift(event);
-            if (r === clicked)
+            if (last === clicked)
                 fresh.push(event);
         }
 
-        const current = activeResetEvent({ events }, nowSec * 1000);
+        const current = activeResetEvent({ events, handled }, nowSec * 1000);
         result[id] = {
             ...state,
+            handled,
             state: current?.phase ?? 'normal',
             events,
             new_events: fresh,
@@ -128,15 +126,21 @@ function isValidResetEntry(state) {
     );
 }
 
-function isValidManualRecord(record, allowedProviders) {
-    return Boolean(
-        record &&
-        allowedProviders.includes(record.provider) &&
-        typeof record.eventId === 'string' &&
-        Number.isSafeInteger(record.confirmedAt) &&
-        typeof record.url === 'string' &&
-        Array.isArray(record.posts),
-    );
+function normalizeManualRecord(record, allowedProviders) {
+    if (!record || typeof record !== 'object')
+        return null;
+    if (!allowedProviders.includes(record.provider))
+        return null;
+    if (typeof record.eventId !== 'string' || !Number.isSafeInteger(record.confirmedAt))
+        return null;
+    const ids = record.handledIds ?? record.posts;
+    if (!Array.isArray(ids) || !ids.every(post => typeof post === 'string'))
+        return null;
+    // Legacy confirmations were tied to a single source event.
+    return {
+        ...record,
+        handledIds: record.handledIds ? [...record.handledIds] : [record.eventId, ...record.posts],
+    };
 }
 
 function sanitizeUiState(base, patch) {
@@ -252,7 +256,9 @@ export class CollectorService extends EventEmitter {
         try {
             const savedManual = await readJsonSafe(this.manualResetsFile);
             if (Array.isArray(savedManual)) {
-                this._manualRecords = savedManual.filter(r => isValidManualRecord(r, this.flavor.providers));
+                this._manualRecords = savedManual
+                    .map(r => normalizeManualRecord(r, this.flavor.providers))
+                    .filter(Boolean);
             }
         } catch (error) {
             console.error('[collector] Failed to load manual-resets.json:', error);
@@ -417,25 +423,26 @@ export class CollectorService extends EventEmitter {
         }
     }
 
-    async confirmReset(providerId, eventId) {
+    async confirmReset(providerId, undo = false) {
         if (!this.flavor.providers.includes(providerId))
             return this.getResetProviders();
 
         const nowSec = this._now();
-        const event = visibleResetEvents(this._effectiveResets[providerId], nowSec * 1000)
-            .find(e => e.id === eventId && e.phase === 'pending');
-        if (!event)
-            return this.getResetProviders();
+        const records = this._manualRecords.filter(r => r.provider !== providerId);
+        let record = null;
+        if (!undo) {
+            const state = this._effectiveResets[providerId] ?? { ...createEmptyResetState(), handled: [] };
+            const signals = visibleResetEvents(state, nowSec * 1000).filter(e => e.phase === 'pending');
+            const ids = signals.flatMap(e => [e.id, ...(e.posts ?? [])]);
+            record = {
+                provider: providerId,
+                eventId: randomUUID(),
+                confirmedAt: nowSec,
+                handledIds: [...new Set([...(state.handled ?? []), ...ids])],
+            };
+            records.push(record);
+        }
 
-        const record = {
-            provider: providerId,
-            eventId,
-            confirmedAt: nowSec,
-            posts: Array.isArray(event.posts) ? [...event.posts] : [],
-            url: event.url,
-            author: event.author ?? null,
-        };
-        const records = [...this._manualRecords.filter(r => nowSec - r.confirmedAt < 7 * DAY), record];
         await writeJsonAtomic(this.manualResetsFile, records);
         this._manualRecords = records;
 
@@ -447,7 +454,7 @@ export class CollectorService extends EventEmitter {
             this.flavor.providers,
         );
         const providers = this.getResetProviders();
-        this.emit('resets', { providers, announce: true });
+        this.emit('resets', { providers, announce: !undo });
         return providers;
     }
 

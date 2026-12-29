@@ -191,7 +191,7 @@ export class PetDirector {
         for (const id of this._ids) {
             const events = providers?.[id]?.new_events ?? [];
             for (const event of events) {
-                if (event.manual || !this._quietSkit)
+                if (event.manual || (event.phase === 'upcoming_7d' && !this._quietSkit))
                     this._alerts.push({id, event});
             }
         }
@@ -379,8 +379,7 @@ export class PetDirector {
             if (!live || (this._quietSkit && !live.manual))
                 continue;
             this._begin(QUOTA, !live.manual);
-            const lines = id === DRAGON && live.author !== '@thsottiaux' ? bursts[id].slice(1) : bursts[id];
-            const line = live.phase === 'upcoming_7d' ? forecasts[id] : pick(lines);
+            const line = live.phase === 'upcoming_7d' ? forecasts[id] : pick(bursts[id]);
             this._speak(id, formatLine(line, live, nowMs), 6500);
             this._endAfter(6800);
         }

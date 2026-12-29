@@ -265,3 +265,33 @@ export function buildPreviewProviders(flavor, preset) {
         return makeMockProvider(id, fiveHour, weekly);
     });
 }
+
+export function buildManualResetMenuItems(
+    flavor,
+    resetProviders,
+    { visibleEvents, onConfirm, now = Date.now() } = {},
+) {
+    const ids = Array.isArray(flavor?.providers) ? flavor.providers : ['codex', 'antigravity'];
+    const items = [];
+    for (const id of ids) {
+        const product = id === 'codex' ? 'Codex' : 'Gemini';
+        const state = resetProviders?.[id];
+        const rows = typeof visibleEvents === 'function' ? visibleEvents(state, now) : [];
+        const active = rows.some((event) => Boolean(event?.manual));
+        items.push({
+            label: `${active ? '再次' : ''}确认 ${product} 官方非定期重置`,
+            click: () => {
+                onConfirm?.(id, false);
+            },
+        });
+        if (active) {
+            items.push({
+                label: `撤销 ${product} 手动重置标记`,
+                click: () => {
+                    onConfirm?.(id, true);
+                },
+            });
+        }
+    }
+    return items;
+}

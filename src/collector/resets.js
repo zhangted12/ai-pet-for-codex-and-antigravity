@@ -28,6 +28,7 @@ export const EMPTY = Object.freeze({
 const USER_AGENT = 'AI-Pet/1.0 quota tracker';
 const FETCH_TIMEOUT_MS = 10_000;
 const POST_URL_RE = /^https:\/\/(?:x|twitter)\.com\/(\w+)\/status\/(\d+)$/;
+const NEXTRESET_NOTE_RE = /^https:\/\/nextreset\.org\/codex-reset-\d{8}\.txt$/;
 const TZ_SUFFIX_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 const GEMINI_DONE_RE = /\b(?:we have|we’ve|we've|we just) (?:also )?(?:already )?reset\b|\brolled out quota resets\b/i;
 const RANK_DATE_RE = /Latest recorded reset: \w+, (\w+) (\d+), (\d{4}), (\d+:\d+) UTC/;
@@ -47,14 +48,14 @@ function makeEvent(stamp, url, summary, confidence, scope, stage, { expected = n
         throw new Error('Invalid reset post or summary');
 
     const published = parseEpoch(stamp);
-    const at = expected ? parseEpoch(expected) : published;
+    const at = stage === 'planned' ? parseEpoch(expected) : published;
     return {
         id: match[2],
         posts: [match[2]],
         published_at: published,
         at,
         stage,
-        expires: until ? parseEpoch(until) : at + DAY,
+        expires: until ? Math.min(parseEpoch(until), at + DAY) : at + DAY,
         url,
         author: `@${match[1]}`,
         summary,
@@ -141,6 +142,12 @@ export function parseArchive(product, data) {
                 continue;
             verified = e.verificationStatus === 'primary_verified';
             url = e.sourceUrl;
+            // NextReset sometimes cites its own confirmation note. Link the original announcement.
+            if (typeof url === 'string' && NEXTRESET_NOTE_RE.test(url) && Array.isArray(e.evidence)) {
+                const announcement = e.evidence.find(item => item?.role === 'announcement');
+                if (announcement?.sourceUrl)
+                    url = announcement.sourceUrl;
+            }
             summary = e.summary.zh;
             scope = 'cycle';
         } else {
@@ -250,12 +257,10 @@ export const SOURCES = Object.freeze({
 });
 
 export function phase(e, now) {
-    if (e.stage === 'confirmed' && e.at <= now && now < e.at + DAY)
-        return 'just_reset_24h';
-    if (e.stage === 'planned' && e.published_at <= now && now < e.at && e.at <= now + WEEK)
-        return 'upcoming_7d';
-    if (e.stage === 'planned' && e.at > now + WEEK)
+    if (e.published_at > now)
         return 'normal';
+    if (e.stage === 'planned' && now < e.at)
+        return e.at <= now + WEEK ? 'upcoming_7d' : 'normal';
     return 'pending';
 }
 
@@ -316,29 +321,20 @@ export function updateProduct(previous, events, status, now) {
     const newEvents = [];
 
     for (const e of active) {
-        const ids = [e.id, ...(e.posts ?? [])];
-        for (const mode of ['upcoming_7d', 'just_reset_24h']) {
-            const keys = ids.map(i => `${i}:${mode}`);
-            if (e.phase === mode) {
-                const alreadySeen = keys.some(k => seen.has(k));
-                if (prev.initialized && !alreadySeen)
-                    newEvents.push(e);
-                for (const k of keys)
-                    seen.add(k);
-            }
+        // Only scheduled announcements can start an automatic interaction.
+        if (e.phase === 'upcoming_7d') {
+            const keys = [e.id, ...(e.posts ?? [])].map(i => `${i}:upcoming_7d`);
+            const alreadySeen = keys.some(k => seen.has(k));
+            if (prev.initialized && !alreadySeen)
+                newEvents.push(e);
             for (const k of keys) {
-                if (seen.has(k))
-                    retained.add(k);
+                seen.add(k);
+                retained.add(k);
             }
         }
     }
 
-    const modes = new Set(active.map(e => e.phase));
-    const state = modes.has('upcoming_7d')
-        ? 'upcoming_7d'
-        : modes.has('just_reset_24h')
-            ? 'just_reset_24h'
-            : 'normal';
+    const state = retained.size > 0 ? 'upcoming_7d' : 'normal';
 
     return {
         state,

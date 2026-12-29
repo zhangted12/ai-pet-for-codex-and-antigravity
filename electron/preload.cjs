@@ -24,7 +24,10 @@ contextBridge.exposeInMainWorld('aiPet', Object.freeze({
         });
     },
     saveUiState: (patch) => ipcRenderer.invoke('ui:save-state', patch),
-    confirmReset: (providerId, eventId) => ipcRenderer.invoke('resets:confirm', { providerId, eventId }),
+    confirmReset: (providerId, undo = false) => ipcRenderer.invoke('resets:confirm', {
+        providerId,
+        undo: Boolean(undo),
+    }),
     refreshNow: () => ipcRenderer.invoke('collector:refresh'),
     openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
     notifyMenuState: (state) => ipcRenderer.send('tray:sync-state', state),

@@ -18,7 +18,9 @@ import {
 import { CollectorService } from '../src/collector/index.js';
 import { resolveFlavor } from '../src/shared/flavors.js';
 import { summary } from '../src/shared/quotaLogic.js';
+import { visibleEvents } from '../src/shared/resetLines.js';
 import {
+    buildManualResetMenuItems,
     buildPreviewProviders,
     getMimeType,
     getPreviewPresets,
@@ -35,6 +37,7 @@ const DEV_ASSETS_FALLBACK_ROOT = app.isPackaged
     : path.resolve(APP_ROOT, '..', 'extension', 'ai-pet@local', 'assets');
 const OVERLAY_ENTRY_URL = 'app://local/src/renderer/index.html';
 const PREVIEW_RESET_DELAY_MS = 750;
+const TRAY_TICK_INTERVAL_MS = 30_000;
 
 protocol.registerSchemesAsPrivileged([
     {
@@ -87,6 +90,7 @@ let isRefreshing = false;
 let liveQuotaProviders = [];
 let previewProviders = null;
 let previewResetTimer = null;
+let trayTickTimer = null;
 let isQuitting = false;
 
 const menuState = {
@@ -169,17 +173,44 @@ function loadTrayIcon() {
     return nativeImage.createEmpty();
 }
 
+function getResetAnnouncements() {
+    return collector ? collector.getResetProviders() : {};
+}
+
 function formatSummaryText() {
     const activeProviders = previewProviders ?? liveQuotaProviders;
+    const announcements = getResetAnnouncements();
     if (Array.isArray(activeProviders) && activeProviders.length > 0) {
         try {
-            return summary(activeProviders);
+            return summary(activeProviders, announcements);
         } catch {
             // Fall through to default label if provider data is incomplete.
         }
     }
-    const fallbackLabels = flavor.providers.map((id) => (id === 'codex' ? 'GPT —' : 'Gemini —'));
-    return fallbackLabels.join('  ·  ');
+    const fallbackProviders = flavor.providers.map((id) => ({
+        id,
+        label: id === 'codex' ? 'Codex' : 'Antigravity',
+        status: 'unavailable',
+        windows: [],
+    }));
+    try {
+        return summary(fallbackProviders, announcements);
+    } catch {
+        const fallbackLabels = flavor.providers.map((id) => (id === 'codex' ? 'GPT —' : 'Gemini —'));
+        return fallbackLabels.join('  ·  ');
+    }
+}
+
+async function handleManualResetAction(providerId, undo = false) {
+    if (!collector) {
+        return;
+    }
+    try {
+        await collector.confirmReset(providerId, Boolean(undo));
+        updateTray();
+    } catch (error) {
+        console.error('[shell] Failed to update manual reset confirmation:', error);
+    }
 }
 
 function canToggleAutoStart() {
@@ -282,6 +313,12 @@ function buildTrayMenu() {
         ? `Preview · ${menuState.previewName}`
         : 'Preview States (Temp)';
     const autoStartSupported = canToggleAutoStart();
+    const manualResetItems = buildManualResetMenuItems(flavor, getResetAnnouncements(), {
+        visibleEvents,
+        onConfirm: (id, undo) => {
+            void handleManualResetAction(id, undo);
+        },
+    });
 
     return Menu.buildFromTemplate([
         { label: headerLabel, enabled: false },
@@ -289,6 +326,8 @@ function buildTrayMenu() {
             label: '打开额度详情',
             click: () => sendCommand({ type: 'open-quota-panel' }),
         },
+        { type: 'separator' },
+        ...manualResetItems,
         { type: 'separator' },
         {
             label: menuState.visible ? 'Hide Pet' : 'Show Pet',
@@ -546,11 +585,10 @@ function registerIpcHandlers() {
             throw new Error('Collector service not initialized');
         }
         const providerId = typeof payload?.providerId === 'string' ? payload.providerId : '';
-        const eventId = typeof payload?.eventId === 'string' ? payload.eventId : '';
-        if (!providerId || !eventId) {
-            throw new Error('Missing providerId or eventId');
+        if (!providerId) {
+            throw new Error('Missing providerId');
         }
-        return collector.confirmReset(providerId, eventId);
+        return collector.confirmReset(providerId, Boolean(payload?.undo));
     });
 
     ipcMain.handle('collector:refresh', async () => triggerRefresh());
@@ -581,6 +619,7 @@ async function setupCollector() {
     });
 
     collector.on('resets', (payload) => {
+        updateTray();
         sendToRenderer('collector:resets', payload);
     });
 
@@ -595,6 +634,12 @@ function setupTray() {
         sendCommand({ type: 'open-quota-panel' });
     });
     updateTray();
+    if (trayTickTimer === null) {
+        trayTickTimer = setInterval(() => {
+            updateTray();
+        }, TRAY_TICK_INTERVAL_MS);
+        trayTickTimer.unref?.();
+    }
 }
 
 if (gotSingleInstanceLock) {
@@ -615,6 +660,10 @@ if (gotSingleInstanceLock) {
     app.on('before-quit', () => {
         isQuitting = true;
         cancelPreviewTimer();
+        if (trayTickTimer !== null) {
+            clearInterval(trayTickTimer);
+            trayTickTimer = null;
+        }
         screen.removeListener('display-metrics-changed', handleDisplayChange);
         screen.removeListener('display-added', handleDisplayChange);
         screen.removeListener('display-removed', handleDisplayChange);

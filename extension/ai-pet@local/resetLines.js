@@ -1,10 +1,10 @@
 export const bursts = {
     codex: [
-        '哼，Tibo 刚给 Codex 重置额度了🔥 才、才不是特意帮你盯着的，要写代码就快点！',
-        '喂，Codex 刚刚官宣回血重置了🐉 别磨蹭了，趁本龙现在心情好赶紧开干！',
+        '哼，Codex 额度重置了🔥 才、才不是特意帮你盯着的，要写代码就快点！',
+        '喂，Codex 额度又回满了🐉 别磨蹭了，趁本龙现在心情好赶紧开干！',
     ],
     antigravity: [
-        '喵呜～快醒醒！Antigravity 刚宣布重置额度啦✨ 猫猫能量回满，快去试试看～',
+        '喵呜～快醒醒！Antigravity 额度重置啦✨ 猫猫能量回满，快去试试看～',
         '主人主人，好消息掉下来啦🌟 Gemini Antigravity 刚重置配额，快来撸代码喵！',
     ],
 };
@@ -69,18 +69,21 @@ export function visibleEvents(state, now = Date.now()) {
     for (const event of state?.events ?? []) {
         if (now >= event.expires * 1000 || event.phase === 'normal')
             continue;
-        if (event.phase === 'upcoming_7d' && now >= event.at * 1000)
-            rows.push({...event, phase: 'pending'});
-        else
+        if (event.manual || (event.phase === 'upcoming_7d' && now < event.at * 1000)) {
             rows.push(event);
+            continue;
+        }
+        // Older collector caches may still call a public signal just_reset_24h.
+        if (now >= event.at * 1000 && now < (event.at + 86400) * 1000 &&
+            ![event.id, ...event.posts].some(id => state.handled?.includes(id)))
+            rows.push({...event, phase: 'pending'});
     }
     return rows;
 }
 
 export function activeEvent(state, now = Date.now()) {
     const rows = visibleEvents(state, now);
-    return rows.find(e => e.manual) ?? rows.find(e => e.phase === 'upcoming_7d') ??
-        rows.find(e => e.phase === 'just_reset_24h');
+    return rows.find(e => e.manual) ?? rows.find(e => e.phase === 'upcoming_7d');
 }
 
 function countdown(minutes) {

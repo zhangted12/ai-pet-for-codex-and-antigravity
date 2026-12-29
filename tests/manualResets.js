@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {QuotaStore, readJson} from '../extension/ai-pet@local/quotaStore.js';
 import {PetDirector} from '../extension/ai-pet@local/petDirector.js';
-import {activeEvent, bursts, skit} from '../extension/ai-pet@local/resetLines.js';
+import {activeEvent, visibleEvents, bursts, skit} from '../extension/ai-pet@local/resetLines.js';
 
 function check(condition, message) {
     if (!condition)
@@ -41,43 +41,51 @@ function start() {
 }
 
 director.start();
-write([pending]);
 let store = start();
+const red = (state, time = Date.now()) => visibleEvents(state, time).filter(e => e.phase === 'pending');
+const clock = Date.now;
 try {
-    store.confirmReset('codex', 'primary');
-    store.confirmReset('antigravity', 'gemini-weekly');
-    check(!manual.query_exists(null) && !spoken.length, 'personal quota windows cannot be confirmed');
-    store.confirmReset('antigravity', '123');
-    store.confirmReset('antigravity', '123');
-    const [saved] = readJson(manual);
-    check(saved.eventId === '123' && saved.provider === 'antigravity', 'record identity');
-    check(view.antigravity.state === 'just_reset_24h' && view.codex.state === 'normal', 'provider isolation');
-    check(spoken.length === 1 && bursts.antigravity.includes(spoken[0][1]), 'manual once');
-    check(!dir.get_child('quota.json').query_exists(null), 'must not touch personal quota');
+    store.confirmReset('antigravity');
+    check(activeEvent(view.antigravity).manual && spoken.length === 1, 'offline manual despite quiet');
     director._finish();
+    store.confirmReset('antigravity', true);
+    check(!activeEvent(view.antigravity) && !readJson(manual).length, 'undo');
     director.setQuietSkit(false);
-    write([]);
+    const confirmed = {...pending, id: '456', posts: ['456'], stage: 'confirmed', phase: 'just_reset_24h',
+        expires: now + 86400};
+    write([pending, confirmed], [confirmed]);
     store._readResets(true);
-    check(activeEvent(view.antigravity).manual, 'upstream disappearance');
+    check(red(view.antigravity).length === 2 && spoken.length === 1 && !activeEvent(view.antigravity),
+        'reports only mark red, including older caches');
+    check(!red(view.antigravity, (now + 86400) * 1000).length, 'automatic red expiry');
+    store.confirmReset('antigravity');
+    check(!red(view.antigravity).length && red(view.codex).length === 1, 'clear all for one product');
+    check(spoken.length === 2 && bursts.antigravity.includes(spoken[1][1]), 'manual burst');
+    director._finish();
     store.destroy();
     store = start();
-    check(activeEvent(view.antigravity).manual && spoken.length === 1, 'restart');
-    const confirmed = {...pending, id: 'ag-123', posts: ['123', '456'], stage: 'confirmed', phase: 'just_reset_24h'};
-    write([confirmed], [confirmed]);
+    check(!red(view.antigravity).length && spoken.length === 2, 'restart');
+    const merged = {...confirmed, id: 'ag-123', posts: ['123', '789']};
+    const other = {...confirmed, id: '7890', posts: ['7890']};
+    write([merged, other], [merged, other]);
     store._readResets(true);
-    check(view.antigravity.events.length === 1 && !view.antigravity.new_events.length && spoken.length === 1,
-        'official confirmation did not duplicate alert');
-    check(!activeEvent(view.antigravity, (saved.confirmedAt + 86400) * 1000), 'exact 24h boundary');
-    store.confirmReset('codex', '123');
-    check(spoken.length === 2 && spoken[1][0] === 'codex', 'separate dragon alert');
+    check(red(view.antigravity).length === 1 && red(view.antigravity)[0].id === other.id &&
+        spoken.length === 2, 'post alias suppressed, independent report red');
+    Date.now = () => (now + 600) * 1000;
+    store.confirmReset('antigravity');
+    const [saved] = readJson(manual);
+    check(saved.confirmedAt === now + 600 && !red(view.antigravity).length && spoken.length === 3, 'renew');
+    check(activeEvent(view.antigravity, (now + 86400) * 1000).manual &&
+        !activeEvent(view.antigravity, (saved.confirmedAt + 86400) * 1000), 'renewed deadline');
+    director._finish();
+    store.confirmReset('codex');
+    check(spoken.length === 4 && spoken[3][0] === 'codex', 'separate dragon alert');
     check(skit(activeEvent(view.codex), activeEvent(view.antigravity))[1].includes('联手'), 'joint skit');
-    store.destroy();
-    manual.replace_contents(JSON.stringify([{...saved, confirmedAt: now - 86400}]), null, false,
-        Gio.FileCreateFlags.PRIVATE, null);
-    store = start();
-    check(view.antigravity.state === 'normal' && !view.antigravity.events.length, 'expired after restart');
-    check(spoken.length === 2, 'no replay');
+    store.confirmReset('antigravity', true);
+    check(!activeEvent(view.antigravity) && red(view.antigravity).length === 2, 'undo restores live reminders');
+    check(!dir.get_child('quota.json').query_exists(null), 'never write personal quota');
 } finally {
+    Date.now = clock;
     director.destroy();
     store.destroy();
     for (const file of [manual, cache])

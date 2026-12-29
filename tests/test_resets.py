@@ -28,6 +28,15 @@ def feed(*events):
 
 
 class ResetTests(unittest.TestCase):
+    def test_nextreset_confirmation_note_links_original_without_celebrating(self):
+        note = "https://nextreset.org/codex-reset-20261229.txt"
+        evidence = [dict(role="announcement", sourceUrl=POST), dict(role="confirmation", sourceUrl=note)]
+        rows = feed(dict(NEXT, sourceUrl=note, evidence=evidence))
+        state = r.update(READY, rows, STATUS, NOW)
+        self.assertEqual(state["events"][0]["url"], POST)
+        self.assertEqual(state["events"][0]["phase"], "pending")
+        self.assertFalse(state["new_events"])
+
     def test_codex_filters_and_backup(self):
         events = r.codex(dict(events=[CODEX, dict(CODEX, credit_kind="banked"),
             dict(CODEX, published_at=None), dict(CODEX, confirmation_track="community_unconfirmed")]))
@@ -74,7 +83,10 @@ class ResetTests(unittest.TestCase):
         ag.update(lifecycle="confirmed", confirmedAt=TIME)
         confirmed = r.archive("antigravity", dict(events=[ag]))
         for combined in [confirmed + r.gemini([current]), r.gemini([current]) + confirmed]:
-            self.assertEqual(r.update(state, combined, STATUS, NOW)["state"], "just_reset_24h")
+            updated = r.update(state, combined, STATUS, NOW)
+            self.assertEqual(updated["state"], "normal")
+            self.assertEqual([e["stage"] for e in updated["events"]], ["confirmed"])
+            self.assertFalse(updated["new_events"])
 
     def test_rank_only_pending(self):
         html = "<p>Latest recorded reset: <strong>Sat, Dec 19, 2026, 22:21 UTC</strong></p>"
@@ -97,7 +109,8 @@ class ResetTests(unittest.TestCase):
         state = r.update(state, feed(NEXT), STATUS, NOW)
         self.assertFalse(state["new_events"])
         state = r.update(state, *failed, NOW + r.DAY - 1)
-        self.assertEqual(state["state"], "just_reset_24h")
+        self.assertEqual(state["state"], "normal")
+        self.assertEqual(state["events"][0]["phase"], "pending")
         state = r.update(state, *failed, NOW + r.DAY)
         self.assertEqual(state["state"], "normal")
         self.assertFalse(state["events"])
@@ -118,11 +131,13 @@ class ResetTests(unittest.TestCase):
 
     def test_future_confirmation_needs_fresh_evidence(self):
         state = r.update(READY, feed(NEXT), STATUS, NOW - 60)
-        self.assertEqual(state["events"][0]["phase"], "pending")
+        self.assertEqual(state["events"][0]["phase"], "normal")
         offline = r.update(state, [], dict(sources=[], errors=["timeout"]), NOW)
         self.assertEqual(offline["state"], "normal")
         self.assertFalse(offline["new_events"])
-        self.assertEqual(r.update(offline, feed(NEXT), STATUS, NOW)["state"], "just_reset_24h")
+        refreshed = r.update(offline, feed(NEXT), STATUS, NOW)
+        self.assertEqual(refreshed["events"][0]["stage"], "confirmed")
+        self.assertFalse(refreshed["new_events"])
 
     def test_different_post_ids_same_event(self):
         plan = feed(PLAN)
@@ -131,7 +146,7 @@ class ResetTests(unittest.TestCase):
         evidence = [dict(sourceUrl=POST), dict(sourceUrl=other)]
         confirmed = feed(dict(NEXT, evidence=evidence, sourceUrl=other))
         first = r.update(state, r.codex(dict(events=[dict(CODEX, source_url=other)])), STATUS, NOW)
-        self.assertEqual(len(first["new_events"]), 1)
+        self.assertFalse(first["new_events"])
         merged = r.update(first, confirmed, STATUS, NOW + 300)
         self.assertEqual(len(merged["events"]), 1)
         self.assertFalse(merged["new_events"])
@@ -149,8 +164,8 @@ class ResetTests(unittest.TestCase):
         self.assertFalse(state["new_events"])
         combined = feed(NEXT) + r.codex(dict(events=[CODEX]))
         state = r.update(state, combined, STATUS, NOW + 60)
-        self.assertEqual(len(state["new_events"]), 1)
-        self.assertEqual(state["state"], "just_reset_24h")
+        self.assertFalse(state["new_events"])
+        self.assertEqual(state["state"], "normal")
         self.assertFalse(r.update(state, combined, STATUS, NOW + 300)["new_events"])
 
     def test_persistence(self):
@@ -160,6 +175,8 @@ class ResetTests(unittest.TestCase):
             with patch.object(r, "collect", return_value=(feed(NEXT), STATUS)), patch.object(r.time, "time", return_value=NOW):
                 r.main()
                 data = json.loads(r.CACHE.read_text())["providers"]["codex"]
-                self.assertEqual(len(data["new_events"]), 1)
+                self.assertFalse(data["new_events"])
+                self.assertEqual(data["events"][0]["stage"], "confirmed")
+                self.assertEqual(data["events"][0]["phase"], "pending")
                 r.main()
                 self.assertEqual(json.loads(r.CACHE.read_text())["providers"]["codex"]["new_events"], [])

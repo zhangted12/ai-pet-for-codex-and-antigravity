@@ -57,10 +57,20 @@ export function quotaCardProvider(provider) {
         : {...provider, label: 'Gemini', windows: geminiWindows(provider)};
 }
 
-export function summary([codex, antigravity]) {
+const RED = '#ff626b';
+const YELLOW = '#f6d32d';
+
+function dots(state) {
+    const rows = visibleEvents(state);
+    const dot = (phase, color) => rows.some(e => e.phase === phase)
+        ? ` <span foreground="${color}">●</span>` : '';
+    return dot('pending', RED) + dot('upcoming_7d', YELLOW);
+}
+
+export function summary([codex, antigravity], announcements) {
     const gpt = fiveHourRemaining(codex);
     const gemini = fiveHourRemaining(antigravity);
-    return `GPT ${percentText(gpt)}  ·  Gemini ${percentText(gemini)}`;
+    return `GPT ${percentText(gpt)}${dots(announcements.codex)}  ·  Gemini ${percentText(gemini)}${dots(announcements.antigravity)}`;
 }
 
 export function petMood(provider) {
@@ -178,18 +188,14 @@ export class QuotaDetails {
                 state.source_status.errors.length ? '部分信源不可用' : '';
             const items = rows.map(e => {
                 const scope = ['paid', 'paid_users'].includes(e.scope) ? '付费档 · ' : '';
-                let line = e.stage === 'planned' ? '预告到期，待核实' : '重置信号待确认';
-                if (e.rollingOut)
-                    line = '正在发放 · 待确认';
-                if (e.phase === 'upcoming_7d')
-                    line = '预计 {date} 重置 · 还剩{countdown}';
-                if (e.phase === 'just_reset_24h')
-                    line = '已确认重置 · {time_ago}刚发布';
                 if (e.manual)
-                    return {url: e.url, highlighted: true, title: '官方非定期重置（手动确认） ↗'};
-                return {url: e.url, highlighted: e.phase !== 'pending',
-                    pendingId: e.phase === 'pending' ? e.id : null,
-                    title: `公共 · ${scope}${formatLine(line, e)} ↗`};
+                    return {color: '#62a0ea', title: formatLine('手动已确认非定期重置 · 剩余{countdown}', {at: e.expires})};
+                if (e.phase === 'upcoming_7d')
+                    return {url: e.url, color: YELLOW,
+                        title: formatLine(`公共 · ${scope}预计 {date} 重置 · 还剩{countdown} ↗`, e)};
+                const signal = e.stage === 'planned' ? '预告到期' : e.stage === 'confirmed' ? '信源已确认重置' :
+                    e.rollingOut ? '正在发放' : '疑似重置';
+                return {url: e.url, color: RED, title: `公共 · ${scope}${signal} · 请核对 ↗`};
             });
             if (source || !items.length)
                 items.push({title: `公共 · ${source || '暂无重置公告'}`});
@@ -198,10 +204,10 @@ export class QuotaDetails {
                 continue;
             links.signature = signature;
             links.destroy_all_children();
-            for (const {title, url, highlighted, pendingId} of items) {
+            for (const {title, url, color} of items) {
                 const text = label(title, 'ai-pet-quota-muted');
-                if (highlighted)
-                    text.style = 'color: #62a0ea; font-weight: bold;';
+                if (color)
+                    text.style = `color: ${color}; font-weight: bold;`;
                 if (!url) {
                     links.add_child(text);
                     continue;
@@ -212,12 +218,21 @@ export class QuotaDetails {
                         Gio.AppInfo.launch_default_for_uri(url, null);
                 });
                 links.add_child(button);
-                if (pendingId && this._confirmReset) {
-                    const confirm = new St.Button({label: `确认 ${id === 'codex' ? 'Codex' : 'Gemini'} 官方非定期重置`,
-                        style_class: 'button suggested-action', can_focus: true, x_expand: true});
-                    confirm.connect('clicked', () => this._confirmReset(id, pendingId));
-                    links.add_child(confirm);
+            }
+            if (this._confirmReset) {
+                const active = rows.some(e => e.manual);
+                const controls = new St.BoxLayout();
+                const product = id === 'codex' ? 'Codex' : 'Gemini';
+                const confirm = new St.Button({label: `${active ? '再次' : ''}确认 ${product} 官方非定期重置`,
+                    style_class: 'button', can_focus: true, x_expand: true});
+                confirm.connect('clicked', () => this._confirmReset(id, false));
+                controls.add_child(confirm);
+                if (active) {
+                    const undo = new St.Button({label: '撤销', style_class: 'button', can_focus: true});
+                    undo.connect('clicked', () => this._confirmReset(id, true));
+                    controls.add_child(undo);
                 }
+                links.add_child(controls);
             }
         }
     }

@@ -95,7 +95,7 @@ cd ai-pet-for-codex-and-antigravity
 # 1. 先测试单次额度采集是否正常
 python3 -B -m collector --once
 
-# 2. 运行安装脚本（创建 GNOME 扩展软链接并生成 systemd 用户服务）
+# 2. 运行安装脚本（将 GNOME 扩展和采集器复制到用户数据目录并生成 systemd 用户服务）
 #    如 agy 不在 PATH 中，可先执行：export AGY_BIN=/absolute/path/to/agy
 ./scripts/install.sh
 
@@ -108,9 +108,9 @@ gnome-extensions enable ai-pet@local
 ```
 
 > **注意事项**
-> - 如果执行 `gnome-extensions enable ai-pet@local` 提示找不到扩展，说明 GNOME Shell 尚未重新扫描软链接，**注销当前桌面会话并重新登录**后，再次运行该命令即可。
+> - 如果执行 `gnome-extensions enable ai-pet@local` 提示找不到扩展，说明 GNOME Shell 尚未发现新安装的扩展，**注销当前桌面会话并重新登录**后，再次运行该命令即可。
 > - `./scripts/install.sh` 会自动重载 systemd 用户服务且不会重启你的 GNOME 会话，同时会记录当前终端的 `PATH` 与可选的 `AGY_BIN`，供后台服务和“立即刷新（Refresh Now）”使用。
-> - 如果后续移动了项目文件夹位置，或修改了 CLI 的安装路径，请重新运行一次 `./scripts/install.sh`。
+> - 如果后续更新了 Linux 源码或修改了 CLI 的安装路径，请重新运行一次 `./scripts/install.sh`。
 
 ---
 
@@ -121,7 +121,7 @@ gnome-extensions enable ai-pet@local
 - **轮询周期**：默认每 60 秒采集一次。可通过 `--interval SECONDS` 调整间隔，或通过 `--providers codex` 仅轮询 Codex（输出的 JSON 始终包含两个 provider 字段）。支持通过 `--output PATH` 或环境变量 `AI_PET_STATE_FILE` 重定向独立运行时的输出路径；面板与立即刷新默认读取 `~/.cache/ai-pet/quota.json`。
 - **数据格式（Schema v1）**：`updatedAt` 采用 ISO 8601 UTC 时间，`resetsAt` 采用 Unix 秒级时间戳；缺失的重置时间、窗口时长与百分比为 `null`。顶栏显示 Codex 与 Gemini 各模型组中最低的剩余百分比，点击顶栏图标可查看全部窗口及重置倒计时。
 - **公开重置公告**：独立的 5 分钟定时器将社区公开重置公告写入 `~/.cache/ai-pet/resets.json`（可执行 `systemctl --user start ai-pet-resets.service` 立即检查）。每个产品的首次成功检查会建立静默基线。公开公告仅供参考，不代表个人账号额度已确认重置。
-- **手动确认已重置**：当存在待定公告且你确认自己的账号额度已经重置时，可在顶栏菜单对应产品下方点击确认按钮。该记录保存在 `~/.cache/ai-pet/manual-resets.json`，点击后会触发 24 小时庆祝状态（不会改动你的实际额度，也不会消耗重置卡）。
+- **手动确认已重置**：红点表示 24 小时内未处理的公共重置信号，黄点表示未来 7 天预告。即使没有信号，也可在各产品下确认官方非定期重置，消除当前红点并开始 24 小时庆祝。再次确认重新计时，撤销恢复有效提醒。操作只写入 `~/.cache/ai-pet/manual-resets.json`，不修改个人额度或消耗重置卡。
 - **公告数据源**：[Codex Reset Radar](https://codexreset.today/api/)、[NextReset](https://nextreset.org/)、[GeminiReset.app](https://geminireset.app/)（改编摘要，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）及 [OpenTheRank](https://opentherank.com/antigravity-reset/)。
 
 ### 桌宠交互方式

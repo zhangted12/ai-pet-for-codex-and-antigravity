@@ -36,12 +36,12 @@ export default class AiPetExtension extends Extension {
         this._indicator.add_child(this._summary);
 
         const menu = this._indicator.menu;
-        this._details = new QuotaDetails((id, eventId) => {
+        this._details = new QuotaDetails((id, undo) => {
             try {
-                this._store.confirmReset(id, eventId);
+                this._store.confirmReset(id, undo);
                 menu.close();
             } catch (error) {
-                Main.notifyError('无法确认额度重置', error.message);
+                Main.notifyError('无法更新非定期重置标记', error.message);
             }
         });
         const detailsItem = new PopupMenu.PopupBaseMenuItem({
@@ -91,8 +91,12 @@ export default class AiPetExtension extends Extension {
         const playSkit = menu.addAction('Play Skit', () => this._pet.playSkit());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
 
+        let displayed;
+        let announcements = {};
+        const refreshSummary = () => this._summary.clutter_text.set_markup(summary(displayed, announcements));
         let onChange = providers => {
-            this._summary.set_text(summary(providers));
+            displayed = providers;
+            refreshSummary();
             this._details.render(providers);
             this._pet.renderState(providers);
         };
@@ -174,9 +178,12 @@ export default class AiPetExtension extends Extension {
         // TEMP PREVIEW END
 
         this._store = new QuotaStore(onChange, () => {
+            refreshSummary();
             this._details.tick();
             this._pet.tick();
         }, (providers, announce) => {
+            announcements = providers;
+            refreshSummary();
             this._details.updateResets(providers);
             this._pet.updateResets(providers, announce);
         });

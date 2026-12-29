@@ -90,7 +90,7 @@ cd ai-pet-for-codex-and-antigravity
 # 1. Test a single quota collection pass
 python3 -B -m collector --once
 
-# 2. Install the GNOME extension symlink and systemd user units
+# 2. Copy the extension and collector into the user data directory and install the systemd units
 #    (Optional: export AGY_BIN=/absolute/path/to/agy before running)
 ./scripts/install.sh
 
@@ -103,9 +103,9 @@ gnome-extensions enable ai-pet@local
 ```
 
 > **Notes**
-> - If GNOME Shell has not discovered the new symlink yet, log out and log back in, then run `gnome-extensions enable ai-pet@local` again.
+> - If GNOME Shell has not discovered the installed extension yet, log out and log back in, then run `gnome-extensions enable ai-pet@local` again.
 > - `./scripts/install.sh` reloads `systemd --user` and leaves your GNOME session running. It also records your current terminal `PATH` and optional `AGY_BIN` for the background service and **Refresh Now**.
-> - Re-run `./scripts/install.sh` if you move the repository directory or change where `codex` / `agy` are installed.
+> - Re-run `./scripts/install.sh` after updating the Linux sources or changing where `codex` / `agy` are installed.
 
 ---
 
@@ -116,7 +116,7 @@ gnome-extensions enable ai-pet@local
 - **Quota polling**: Default interval is 60 seconds. Use `--interval SECONDS` to change it or `--providers codex` to poll only Codex (the JSON output always contains both provider entries). `--output PATH` or `AI_PET_STATE_FILE` redirects collector output for standalone runs. The widget and **Refresh Now** read `~/.cache/ai-pet/quota.json`.
 - **Schema v1**: Uses ISO 8601 UTC for `updatedAt` and Unix seconds for `resetsAt`. Missing reset times, durations, and percentages are `null`. The top bar shows the lowest reported remaining percentage for Codex and for the Gemini model groups; open the panel menu to inspect every reported window and its countdown.
 - **Public reset announcements**: A separate 5-minute timer writes public reports to `~/.cache/ai-pet/resets.json` (run `systemctl --user start ai-pet-resets.service` to check immediately). The first successful check per product establishes a silent baseline. These are public community reports, not confirmation of an individual account balance.
-- **Manual reset confirmation**: If you observe your own quota reset while a report is pending, click the confirmation button under that product in the panel menu. Your choice is saved in `~/.cache/ai-pet/manual-resets.json` and triggers a 24-hour celebration (it does not modify your quota or redeem a reset card).
+- **Manual reset confirmation**: Red dots indicate unreviewed public reports for up to 24 hours. Yellow dots indicate scheduled resets within seven days. Each product has an always-available button to start or renew a 24-hour celebration and dismiss current reports. Undo restores live reminders. Only `~/.cache/ai-pet/manual-resets.json` changes, never your quota or reset cards.
 - **Announcement sources**: [Codex Reset Radar](https://codexreset.today/api/), [NextReset](https://nextreset.org/), [GeminiReset.app](https://geminireset.app/) (adapted summaries, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and [OpenTheRank](https://opentherank.com/antigravity-reset/).
 
 ### Desktop Pet Controls

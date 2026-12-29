@@ -44,9 +44,9 @@ def event(stamp, url, summary, confidence, scope, stage, *, expected=None, until
     if not post or not isinstance(summary, str):
         raise ValueError("Invalid reset post or summary")
     published = epoch(stamp)
-    at = epoch(expected) if expected else published
+    at = epoch(expected) if stage == "planned" else published
     return dict(id=post[2], posts=[post[2]], published_at=published, at=at, stage=stage,
-                expires=epoch(until) if until else at + DAY, url=url, author="@" + post[1],
+                expires=min(epoch(until), at + DAY) if until else at + DAY, url=url, author="@" + post[1],
                 summary=summary, confidence=confidence, scope=scope)
 
 
@@ -101,6 +101,10 @@ def archive(product, data):
                 continue
             verified = e["verificationStatus"] == "primary_verified"
             url, summary, scope = e["sourceUrl"], e["summary"]["zh"], "cycle"
+            # NextReset sometimes cites its own confirmation note. Link the original announcement.
+            if re.fullmatch(r"https://nextreset\.org/codex-reset-\d{8}\.txt", url):
+                url = next((item["sourceUrl"] for item in e["evidence"]
+                            if item["role"] == "announcement"), url)
         else:
             if e["eventType"] != "extra_public_reset" or not e["modelScope"]["gemini"]:
                 continue
@@ -170,12 +174,10 @@ def collect(product):
 
 
 def phase(e, now):
-    if e["stage"] == "confirmed" and e["at"] <= now < e["at"] + DAY:
-        return "just_reset_24h"
-    if e["stage"] == "planned" and e["published_at"] <= now < e["at"] <= now + WEEK:
-        return "upcoming_7d"
-    if e["stage"] == "planned" and e["at"] > now + WEEK:
+    if e["published_at"] > now:
         return "normal"
+    if e["stage"] == "planned" and now < e["at"]:
+        return "upcoming_7d" if e["at"] <= now + WEEK else "normal"
     return "pending"
 
 
@@ -204,15 +206,14 @@ def update(previous, events, status, now):
     seen = set(previous["seen"])
     retained, new = set(), []
     for e in active:
-        for mode in ("upcoming_7d", "just_reset_24h"):
-            keys = {f"{i}:{mode}" for i in [e["id"], *e["posts"]]}
-            if e["phase"] == mode:
-                if previous["initialized"] and not keys & seen:
-                    new.append(e)
-                seen.update(keys)
-            retained.update(keys & seen)
-    modes = {e["phase"] for e in active}
-    state = "upcoming_7d" if "upcoming_7d" in modes else "just_reset_24h" if "just_reset_24h" in modes else "normal"
+        # Only scheduled announcements can start an automatic interaction.
+        if e["phase"] == "upcoming_7d":
+            keys = {f"{i}:upcoming_7d" for i in [e["id"], *e["posts"]]}
+            if previous["initialized"] and not keys & seen:
+                new.append(e)
+            seen.update(keys)
+            retained.update(keys)
+    state = "upcoming_7d" if retained else "normal"
     return dict(state=state, events=active, seen=sorted(retained), new_events=new,
                 initialized=previous["initialized"] or bool(status["sources"]), source_status=status)
 

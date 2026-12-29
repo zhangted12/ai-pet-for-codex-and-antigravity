@@ -8,13 +8,13 @@ function check(condition, message) {
 }
 
 const now = Math.floor(Date.now() / 1000);
-const done = {id: '1', at: now, phase: 'just_reset_24h', expires: now + 86400, author: '@thsottiaux'};
-const plan = {id: '2', at: now + 90000, phase: 'upcoming_7d', expires: now + 176400};
+const done = {id: '1', manual: true, at: now, phase: 'just_reset_24h', expires: now + 86400, author: '@thsottiaux'};
+const plan = {id: '2', posts: [], at: now + 90000, phase: 'upcoming_7d', expires: now + 176400};
 const inactive = {events: [], new_events: []};
 check(!visibleEvents({events: [done]}, done.expires * 1000).length, '24h expiry');
 check(visibleEvents({events: [plan]}, plan.at * 1000)[0].phase === 'pending', 'deadline');
 check(!activeEvent({events: [{...plan, phase: 'pending'}]}), 'pending cannot trigger');
-check(activeEvent({events: [done, plan]}) === plan, 'forecast priority');
+check(activeEvent({events: [done, plan]}) === done, 'manual priority');
 check(formatLine('{countdown}', plan, now * 1000) === '1天1小时', 'countdown');
 check(!skit(null, null), 'no reset');
 for (const id of ['codex', 'antigravity']) {

@@ -56,22 +56,19 @@ function effectiveResets(raw, records, clicked, now) {
     const result = {};
     for (const [id, state] of Object.entries(raw)) {
         const local = records.filter(r => r.provider === id);
-        const matches = e => local.some(r => r.eventId === e.id ||
-            r.posts.some(post => e.posts.includes(post)));
-        const events = state.events.filter(e => !matches(e));
-        const fresh = clicked ? [] : state.new_events.filter(e => !matches(e));
-        for (const r of local) {
-            if (now >= r.confirmedAt + DAY)
-                continue;
-            const event = {id: r.eventId, posts: r.posts, url: r.url, author: r.author,
-                at: r.confirmedAt, expires: r.confirmedAt + DAY, phase: 'just_reset_24h',
-                stage: 'confirmed', manual: true};
+        const handled = local.flatMap(r => r.handledIds);
+        const events = [...state.events];
+        const fresh = clicked ? [] : state.new_events.filter(e => e.phase === 'upcoming_7d');
+        const last = local.at(-1);
+        if (last && now < last.confirmedAt + DAY) {
+            const event = {id: last.eventId, at: last.confirmedAt, expires: last.confirmedAt + DAY,
+                phase: 'just_reset_24h', manual: true};
             events.unshift(event);
-            if (r === clicked)
+            if (last === clicked)
                 fresh.push(event);
         }
-        const current = activeEvent({events}, now * 1000);
-        result[id] = {...state, state: current?.phase ?? 'normal', events, new_events: fresh};
+        const current = activeEvent({events, handled}, now * 1000);
+        result[id] = {...state, handled, state: current?.phase ?? 'normal', events, new_events: fresh};
     }
     return result;
 }
@@ -115,26 +112,37 @@ export class QuotaStore {
             const records = readJson(this._manualFile);
             if (!Array.isArray(records) || !records.every(r => Object.hasOwn(LABELS, r.provider) &&
                 typeof r.eventId === 'string' && Number.isSafeInteger(r.confirmedAt) &&
-                typeof r.url === 'string' && Array.isArray(r.posts)))
+                Array.isArray(r.handledIds ?? r.posts) &&
+                (r.handledIds ?? r.posts).every(post => typeof post === 'string')))
                 throw new Error('Invalid manual-resets.json');
-            this._records = records;
+            // Legacy confirmations were tied to a single source event.
+            this._records = records.map(r => ({...r, handledIds: r.handledIds ?? [r.eventId, ...r.posts]}));
         }
         this._readResets(false);
+        if (!this._raw) {
+            this._raw = Object.fromEntries(Object.keys(LABELS).map(id =>
+                [id, {events: [], new_events: [], source_status: {sources: [], errors: []}}]));
+            this._effective = effectiveResets(this._raw, this._records, null, Date.now() / 1000);
+            this._onResets(this._effective, false);
+        }
     }
 
-    confirmReset(provider, eventId) {
+    confirmReset(provider, undo = false) {
         const now = Math.floor(Date.now() / 1000);
-        const event = visibleEvents(this._effective[provider], now * 1000)
-            .find(e => e.id === eventId && e.phase === 'pending');
-        if (!event)
-            return;
-        const record = {provider, eventId, confirmedAt: now, posts: event.posts,
-            url: event.url, author: event.author};
-        const records = [...this._records.filter(r => now - r.confirmedAt < 7 * DAY), record];
+        const records = this._records.filter(r => r.provider !== provider);
+        let record = null;
+        if (!undo) {
+            const state = this._effective[provider];
+            const signals = visibleEvents(state, now * 1000).filter(e => e.phase === 'pending');
+            const ids = signals.flatMap(e => [e.id, ...e.posts]);
+            record = {provider, eventId: GLib.uuid_string_random(), confirmedAt: now,
+                handledIds: [...new Set([...state.handled, ...ids])]};
+            records.push(record);
+        }
         this._manualFile.replace_contents(JSON.stringify(records) + '\n', null, false, Gio.FileCreateFlags.PRIVATE, null);
         this._records = records;
         this._effective = effectiveResets(this._raw, records, record, now);
-        this._onResets(this._effective, true);
+        this._onResets(this._effective, !undo);
     }
 
     _readResets(announce) {

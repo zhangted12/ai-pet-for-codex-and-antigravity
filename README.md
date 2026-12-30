@@ -4,7 +4,8 @@
 
 > **Branches / Platforms**
 > - **Linux (GNOME Shell 50 Wayland)** — current branch (`main`)
-> - **Windows (Electron, 3 editions: GPT / Gemini / Dual-Pet)** — switch to the [`windows` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
+> - **Windows Simple (Electron, prebuilt `.exe` in Releases)** — [`windows-simple` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows-simple) · [Download Releases](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/releases)
+> - **Windows Full (collaborator edition)** — [`windows` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
 
 A GNOME Shell 50 Wayland extension and a Python 3.14 quota collector (standard library only, zero third-party packages). It provides a top-bar quota meter and two independently roaming desktop pets for **Codex (GPT)** and **Antigravity (Gemini)**.
 
@@ -79,33 +80,33 @@ Reference: [Antigravity usage docs](https://antigravity.google/docs/cli/commands
 
 ---
 
-## 3. Install & Enable AI Pet
+## 3. One-Command Install & Enable AI Pet
 
-Clone the repository and run the setup commands from the workspace root:
+Clone the repository and run the installer with `--enable`:
 
 ```bash
 git clone https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
 cd ai-pet-for-codex-and-antigravity
 
-# 1. Test a single quota collection pass
-python3 -B -m collector --once
-
-# 2. Copy the extension and collector into the user data directory and install the systemd units
-#    (Optional: export AGY_BIN=/absolute/path/to/agy before running)
-./scripts/install.sh
-
-# 3. Enable and start the background quota collector and reset-announcement timer
-systemctl --user enable --now ai-pet-collector.service
-systemctl --user enable --now ai-pet-resets.timer
-
-# 4. Enable the GNOME Shell extension
-gnome-extensions enable ai-pet@local
+# Optional: export AGY_BIN=/absolute/path/to/agy if agy is not in PATH
+./scripts/install.sh --enable
 ```
+
+`./scripts/install.sh --enable` copies the extension and collector into your user data directory, checks CLI availability, reloads `systemd --user`, enables and starts both background units (`ai-pet-collector.service` and `ai-pet-resets.timer`), and enables `ai-pet@local`.
+
+> **Manual / step-by-step alternative**
+> ```bash
+> python3 -B -m collector --once
+> ./scripts/install.sh
+> systemctl --user enable --now ai-pet-collector.service ai-pet-resets.timer
+> gnome-extensions enable ai-pet@local
+> ```
 
 > **Notes**
 > - If GNOME Shell has not discovered the installed extension yet, log out and log back in, then run `gnome-extensions enable ai-pet@local` again.
 > - `./scripts/install.sh` reloads `systemd --user` and leaves your GNOME session running. It also records your current terminal `PATH` and optional `AGY_BIN` for the background service and **Refresh Now**.
 > - Re-run `./scripts/install.sh` after updating the Linux sources or changing where `codex` / `agy` are installed.
+> - To uninstall: run `./scripts/uninstall.sh` (add `--purge` to also remove cached quotas and saved preferences).
 
 ---
 

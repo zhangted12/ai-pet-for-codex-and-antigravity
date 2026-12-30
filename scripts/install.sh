@@ -1,6 +1,24 @@
 #!/bin/sh
 set -eu
 
+enable=0
+for arg in "$@"; do
+    case "$arg" in
+        --enable)
+            enable=1
+            ;;
+        -h|--help)
+            printf '%s\n' 'Usage: ./scripts/install.sh [--enable]'
+            printf '%s\n' '  --enable  Also enable/start systemd user units and the GNOME extension.'
+            exit 0
+            ;;
+        *)
+            printf 'Unknown argument: %s\n' "$arg" >&2
+            exit 2
+            ;;
+    esac
+done
+
 workspace=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 
 python3 -B - "$workspace" <<'PY'
@@ -84,4 +102,25 @@ refresh_config.write_text(json.dumps({
 PY
 
 systemctl --user daemon-reload
-printf '%s\n' 'Installed AI Pet. See README.md for enable commands.'
+
+if [ "$enable" -eq 1 ]; then
+    agy_cmd="${AGY_BIN:-agy}"
+    if ! command -v codex >/dev/null 2>&1; then
+        printf '%s\n' 'Note: codex CLI not found in PATH (GPT quota will stay unavailable until installed).'
+    fi
+    if ! command -v "$agy_cmd" >/dev/null 2>&1; then
+        printf 'Note: %s not found (Gemini quota will stay unavailable until installed).\n' "$agy_cmd"
+    fi
+
+    systemctl --user enable --now ai-pet-collector.service ai-pet-resets.timer
+    if command -v gnome-extensions >/dev/null 2>&1; then
+        if ! gnome-extensions enable ai-pet@local; then
+            printf '%s\n' 'Extension installed. Log out and back in, then run: gnome-extensions enable ai-pet@local'
+        fi
+    else
+        printf '%s\n' 'Extension installed. Enable it after logging in with: gnome-extensions enable ai-pet@local'
+    fi
+    printf '%s\n' 'AI Pet installation complete.'
+else
+    printf '%s\n' 'Installed AI Pet. Run "./scripts/install.sh --enable" or see README.md for enable commands.'
+fi

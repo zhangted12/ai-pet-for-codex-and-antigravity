@@ -4,7 +4,8 @@
 
 > **多平台分支说明**
 > - **Linux（GNOME Shell 50 Wayland 扩展版）**：当前分支（`main`）
-> - **Windows（Electron 原生桌面版，支持单 GPT / 单 Gemini / 双宠完整版）**：请切换到 [`windows` 分支](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
+> - **Windows 精简版（Electron，可在 Releases 直接下载 `.exe`）**：[`windows-simple` 分支](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows-simple) · [前往下载 Releases](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/releases)
+> - **Windows 完整版（合作者维护）**：[`windows` 分支](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
 
 一个面向 **GNOME Shell 50 (Wayland)** 的桌面扩展与 **Python 3.14** 额度采集器（纯标准库实现，零第三方依赖），在顶栏提供实时额度指示器，并在桌面上饲养两只可自由漫步的 AI 桌宠（**Codex / GPT** 与 **Antigravity / Gemini**）。
 
@@ -84,33 +85,33 @@ agy usage --json      # 验证能正常输出 JSON 格式的额度数据
 
 ---
 
-## 3. 安装与启动项目
+## 3. 一键安装与启用项目
 
-克隆仓库并在项目根目录依次执行以下命令：
+克隆仓库后只需一条命令即可完成安装、启动后台服务并启用扩展：
 
 ```bash
 git clone https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
 cd ai-pet-for-codex-and-antigravity
 
-# 1. 先测试单次额度采集是否正常
-python3 -B -m collector --once
-
-# 2. 运行安装脚本（将 GNOME 扩展和采集器复制到用户数据目录并生成 systemd 用户服务）
-#    如 agy 不在 PATH 中，可先执行：export AGY_BIN=/absolute/path/to/agy
-./scripts/install.sh
-
-# 3. 启用并立即启动后台额度采集服务与重置公告定时器
-systemctl --user enable --now ai-pet-collector.service
-systemctl --user enable --now ai-pet-resets.timer
-
-# 4. 启用 GNOME Shell 扩展
-gnome-extensions enable ai-pet@local
+# 如 agy 不在 PATH 中，可先执行：export AGY_BIN=/absolute/path/to/agy
+./scripts/install.sh --enable
 ```
+
+`./scripts/install.sh --enable` 会自动完成：部署扩展与采集器到用户数据目录、检测 `codex`/`agy` CLI 状态、重载并启动 `ai-pet-collector.service` 与 `ai-pet-resets.timer`、启用 `ai-pet@local` GNOME 扩展。
+
+> **分步安装方式（可选）**
+> ```bash
+> python3 -B -m collector --once
+> ./scripts/install.sh
+> systemctl --user enable --now ai-pet-collector.service ai-pet-resets.timer
+> gnome-extensions enable ai-pet@local
+> ```
 
 > **注意事项**
 > - 如果执行 `gnome-extensions enable ai-pet@local` 提示找不到扩展，说明 GNOME Shell 尚未发现新安装的扩展，**注销当前桌面会话并重新登录**后，再次运行该命令即可。
 > - `./scripts/install.sh` 会自动重载 systemd 用户服务且不会重启你的 GNOME 会话，同时会记录当前终端的 `PATH` 与可选的 `AGY_BIN`，供后台服务和“立即刷新（Refresh Now）”使用。
 > - 如果后续更新了 Linux 源码或修改了 CLI 的安装路径，请重新运行一次 `./scripts/install.sh`。
+> - 如需卸载：运行 `./scripts/uninstall.sh`（追加 `--purge` 可一并清理 `~/.cache/ai-pet` 和 `~/.config/ai-pet`）。
 
 ---
 

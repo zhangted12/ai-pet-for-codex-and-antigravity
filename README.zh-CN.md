@@ -3,10 +3,24 @@
 [English](./README.md) | **简体中文**
 
 > **多平台分支说明**
-> - **Windows（Electron 原生桌面版，支持单 GPT / 单 Gemini / 双宠完整版）**：当前分支（`windows`）
-> - **Linux（GNOME Shell 50 Wayland 扩展版）**：请切换到 [`main` 分支](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/main)
+> - **Windows 精简版（Electron，支持单 GPT / 单 Gemini / 双宠完整版）**：当前分支（`windows-simple`）
+> - **Windows 完整版（合作者维护）**：[`windows` 分支](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
+> - **Linux（GNOME Shell 50 Wayland 扩展版）**：[`main` 分支](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/main)
 
 这是 AI Pet 的原生 Windows 桌面版，基于 **Electron + 纯 Node.js（ESM，零运行时第三方依赖，无需安装 Python）** 构建，支持从同一份代码一键打包为三种独立版本：**单 GPT 版**、**单 Gemini 版** 和 **双宠完整版**。
+
+---
+
+## 快速上手（普通用户免配置源码）
+
+1. **直接下载打包好的 `.exe`**：前往 [Releases 页面](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/releases)，找到标题带 **`windows-simple-v*`** 的版本：
+   - **`*-setup.exe`**：安装版（自动创建桌面/开始菜单快捷方式，支持开机自启）。
+   - **`*-portable.exe`**：免安装绿色版（下载即用，双击运行）。
+   - 打包版已内置运行环境，**无需安装 Node.js、Python 或 Git**。
+2. **安装并登录对应的 AI CLI**（见下方 [第 2.2 节](#22-安装并登录对应的-ai-cli)）：
+   - GPT / Codex：执行 `codex login`
+   - Gemini / Antigravity：执行 `agy` 完成登录
+3. **双击启动桌宠**即可使用！
 
 ---
 
@@ -100,10 +114,10 @@ agy usage --json     # 验证能否正常返回 JSON 格式的额度信息
 
 ## 3. 克隆代码与安装依赖
 
-在 PowerShell 中仅克隆 `windows` 分支并安装依赖：
+在 PowerShell 中仅克隆 `windows-simple` 分支并安装依赖：
 
 ```powershell
-git clone -b windows --single-branch https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
+git clone -b windows-simple --single-branch https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
 cd ai-pet-for-codex-and-antigravity
 
 npm install

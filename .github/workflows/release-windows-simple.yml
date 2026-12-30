@@ -1,0 +1,89 @@
+name: Release Windows Simple
+
+on:
+  push:
+    tags:
+      - 'windows-simple-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. windows-simple-v1.0.0). Leave empty to only upload workflow artifacts.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows Simple Editions & Publish Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        shell: bash
+        run: npm ci || npm install
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build all 3 editions (GPT, Gemini, Dual-Pet)
+        run: npm run build:all
+
+      - name: Collect release artifacts
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp dist/gpt/*.exe release-assets/
+          cp dist/gemini/*.exe release-assets/
+          cp dist/both/*.exe release-assets/
+          ls -lh release-assets/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-pet-windows-simple
+          path: release-assets/*.exe
+          if-no-files-found: error
+
+      - name: Determine release tag
+        id: release_tag
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref_type }}" == "tag" ]]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        if: steps.release_tag.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: "AI Pet Windows Simple (${{ steps.release_tag.outputs.tag }})"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          make_latest: false
+          files: release-assets/*.exe
+          body: |
+            Prebuilt Windows executables for the **windows-simple** branch (no Node.js or Python required).
+
+            ### Which file should I download?
+            - **GPT Only** (`ai-pet-gpt-*-setup.exe` / `*-portable.exe`): Dragon pet for Codex / GPT quotas.
+            - **Gemini Only** (`ai-pet-gemini-*-setup.exe` / `*-portable.exe`): Cat pet for Antigravity / Gemini quotas.
+            - **Dual-Pet** (`ai-pet-*-setup.exe` / `*-portable.exe`): Both pets together.
+            - `*-setup.exe` is an installer with desktop/Start Menu shortcuts; `*-portable.exe` runs directly without installing.
+
+            > Make sure you have signed in to `codex` and/or `agy` CLI so the pet can read your quota.

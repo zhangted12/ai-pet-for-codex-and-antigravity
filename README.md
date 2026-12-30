@@ -3,10 +3,24 @@
 **English** | [简体中文](./README.zh-CN.md)
 
 > **Branches / Platforms**
-> - **Windows (Electron, 3 editions: GPT / Gemini / Dual-Pet)** — current branch (`windows`)
-> - **Linux (GNOME Shell 50 Wayland)** — switch to the [`main` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/main)
+> - **Windows Simple (Electron, 3 editions: GPT / Gemini / Dual-Pet)** — current branch (`windows-simple`)
+> - **Windows Full (collaborator edition)** — [`windows` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/windows)
+> - **Linux (GNOME Shell 50 Wayland)** — [`main` branch](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/tree/main)
 
 Native Windows desktop quota pet built with **Electron + pure Node.js ESM** (zero third-party runtime dependencies, **no Python required**). Supports building three standalone editions from one codebase: **GPT-only**, **Gemini-only**, and **Dual-Pet**.
+
+---
+
+## Quick Start (End Users — No Coding Required)
+
+1. **Download a prebuilt `.exe`** from the [Releases page](https://github.com/zhangted12/ai-pet-for-codex-and-antigravity/releases) (look for **`windows-simple-v*`** releases):
+   - **`*-setup.exe`**: Standard installer (desktop & Start Menu shortcuts, optional auto-start).
+   - **`*-portable.exe`**: Standalone portable executable (just double-click to run, no installation needed).
+   - Packaged builds already include Electron & Node.js — **you do NOT need to install Node.js, Python, or Git**.
+2. **Install & sign in to the CLI(s)** matching your edition (see [Section 2.2](#22-install--sign-in-to-the-ai-clis) below):
+   - GPT / Codex: `codex login`
+   - Gemini / Antigravity: `agy`
+3. **Launch AI Pet** — hover a pet for quotas, left-click to pat, right-click to pin, drag to move!
 
 ---
 
@@ -101,7 +115,7 @@ agy usage --json     # Verify quota JSON is returned
 ## 3. Clone, Install Dependencies & Run Locally
 
 ```powershell
-git clone -b windows --single-branch https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
+git clone -b windows-simple --single-branch https://github.com/zhangted12/ai-pet-for-codex-and-antigravity.git
 cd ai-pet-for-codex-and-antigravity
 
 npm install
